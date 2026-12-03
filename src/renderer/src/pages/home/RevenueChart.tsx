@@ -23,6 +23,7 @@ type HoverState = {
   index: number
   x: number
   y: number
+  chartWidth: number
 }
 
 function readColor(variable: string, fallback: string): string {
@@ -76,6 +77,12 @@ export function RevenueChart({ months }: RevenueChartProps): React.JSX.Element {
   const layoutRef = useRef<Layout | null>(null)
   const hoverIndexRef = useRef<number | null>(null)
   const [hover, setHover] = useState<HoverState | null>(null)
+  const [hoverMonths, setHoverMonths] = useState(months)
+
+  if (months !== hoverMonths) {
+    setHoverMonths(months)
+    setHover(null)
+  }
 
   const draw = useCallback((): void => {
     const canvas = canvasRef.current
@@ -172,7 +179,9 @@ export function RevenueChart({ months }: RevenueChartProps): React.JSX.Element {
 
   useEffect(() => {
     hoverIndexRef.current = null
-    setHover(null)
+  }, [months])
+
+  useEffect(() => {
     draw()
 
     const canvas = canvasRef.current
@@ -204,12 +213,12 @@ export function RevenueChart({ months }: RevenueChartProps): React.JSX.Element {
     const index = hitMonthIndex(layout, months.length, x, y)
 
     if (index === hoverIndexRef.current) {
-      if (index != null) setHover({ index, x, y })
+      if (index != null) setHover({ index, x, y, chartWidth: layout.width })
       return
     }
 
     hoverIndexRef.current = index
-    setHover(index == null ? null : { index, x, y })
+    setHover(index == null ? null : { index, x, y, chartWidth: layout.width })
     draw()
   }
 
@@ -221,9 +230,7 @@ export function RevenueChart({ months }: RevenueChartProps): React.JSX.Element {
   }
 
   const tip = hover ? months[hover.index] : null
-  const tipLeft = hover
-    ? Math.min(Math.max(hover.x, 78), (layoutRef.current?.width ?? 200) - 78)
-    : 0
+  const tipLeft = hover ? Math.min(Math.max(hover.x, 78), hover.chartWidth - 78) : 0
 
   return (
     <div className={styles.chartInteractive}>

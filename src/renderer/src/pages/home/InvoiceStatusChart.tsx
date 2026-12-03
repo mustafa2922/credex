@@ -34,19 +34,21 @@ export function InvoiceStatusChart({
   const total = paid + partial + unpaid
 
   const arcs = useMemo(() => {
-    let offset = 0
-    return SEGMENTS.map((segment) => {
+    const lengths = SEGMENTS.map((segment) => {
       const value = counts[segment.key]
-      const length = total > 0 ? (value / total) * CIRCUMFERENCE : 0
-      const arc = {
+      return total > 0 ? (value / total) * CIRCUMFERENCE : 0
+    })
+    return SEGMENTS.map((segment, index) => {
+      const value = counts[segment.key]
+      const length = lengths[index]!
+      const offset = lengths.slice(0, index).reduce((sum, part) => sum + part, 0)
+      return {
         ...segment,
         value,
         percent: total > 0 ? Math.round((value / total) * 100) : 0,
         length,
         offset: -offset
       }
-      offset += length
-      return arc
     })
   }, [counts, total])
 

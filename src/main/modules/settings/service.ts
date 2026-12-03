@@ -14,6 +14,7 @@ import type {
   ChangeDataDirInput,
   ChangeFolderInput,
   RunBackupResult,
+  SetBusinessNameInput,
   SettingsSnapshot
 } from '../../../shared/settings'
 import { latestMigrationVersion, schemaVersion } from '../../db'
@@ -40,10 +41,32 @@ import {
 } from '../../paths'
 
 type CountRow = { c: number }
+type MetaRow = { value: string }
+
+const BUSINESS_NAME_KEY = 'business_name'
+const BUSINESS_NAME_MAX = 100
 
 function countTable(db: Database.Database, table: string): number {
   const row = db.prepare(`SELECT COUNT(*) AS c FROM ${table}`).get() as CountRow
   return row.c
+}
+
+export function getBusinessName(db: Database.Database): string {
+  const row = db.prepare(`SELECT value FROM app_meta WHERE key = ?`).get(BUSINESS_NAME_KEY) as
+    MetaRow | undefined
+  return row?.value ?? ''
+}
+
+export function setBusinessName(db: Database.Database, input: SetBusinessNameInput): string {
+  const trimmed = input.businessName.trim()
+  if (trimmed.length > BUSINESS_NAME_MAX) {
+    throw new Error(`Business name must be at most ${BUSINESS_NAME_MAX} characters`)
+  }
+  db.prepare(
+    `INSERT INTO app_meta (key, value) VALUES (?, ?)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value`
+  ).run(BUSINESS_NAME_KEY, trimmed)
+  return trimmed
 }
 
 function readSchemaVersion(dbPath: string): number {
@@ -85,6 +108,7 @@ export function getSettingsSnapshot(db: Database.Database): SettingsSnapshot {
     dbSizeBytes: dbSize,
     configPath: configFile(),
     logsPath: logsDir(),
+    businessName: getBusinessName(db),
     folders: {
       data: {
         path: dataPath,

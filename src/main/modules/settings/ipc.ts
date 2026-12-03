@@ -14,6 +14,7 @@ import {
   openPath,
   pickDirectory,
   runBackup,
+  setBusinessName,
   showInFolder
 } from './service'
 import { initializePaths, getStartupFailure } from '../../paths'
@@ -38,8 +39,22 @@ const changeFolderSchema = z.object({
   confirmSameDrive: z.boolean().optional()
 })
 
+const setBusinessNameSchema = z.object({
+  businessName: z.string().trim().max(100, 'Business name must be at most 100 characters')
+})
+
 export function registerSettingsIpc(db: Database.Database): void {
   ipcMain.handle('settings:get', (): SettingsSnapshot => getSettingsSnapshot(db))
+
+  ipcMain.handle('settings:setBusinessName', (_event, raw: unknown): SettingsSnapshot => {
+    try {
+      setBusinessName(db, setBusinessNameSchema.parse(raw ?? {}))
+      return getSettingsSnapshot(db)
+    } catch (error) {
+      if (error instanceof ZodError) throw new Error(formatZodError(error), { cause: error })
+      throw error
+    }
+  })
 
   ipcMain.handle('settings:copyDiagnostics', (): string => {
     const text = copyDiagnostics(db)

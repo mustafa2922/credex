@@ -8,12 +8,14 @@ import { storedImageDataUri } from '../../files/images'
 import { assertExportsDirWritable } from '../../paths'
 import {
   escapeHtml,
+  printBrand,
   printImageCell,
   printMast,
   printTotals,
   renderPrintDocument
 } from '../../printHtml'
 import { saveHtmlPdf } from '../../printPdf'
+import { getBusinessName } from '../settings/service'
 import { getClientLedgerData, type ClientLedgerData } from './service'
 
 function paymentDescription(method: PaymentMethod, note: string | null): string {
@@ -22,7 +24,7 @@ function paymentDescription(method: PaymentMethod, note: string | null): string 
   return trimmed ? `Received — ${label} — ${trimmed}` : `Received — ${label}`
 }
 
-function renderLedgerHtml(data: ClientLedgerData): string {
+function renderLedgerHtml(data: ClientLedgerData, businessName: string): string {
   let running = 0
   let totalAmount = 0
   let totalReceived = 0
@@ -84,7 +86,7 @@ function renderLedgerHtml(data: ClientLedgerData): string {
       ? bodyRows.join('')
       : '<tr><td colspan="8">No unpaid or partially paid invoices.</td></tr>'
 
-  const body = `${printMast({
+  const body = `${printBrand(businessName)}${printMast({
     kicker: 'Client',
     name: data.client.name,
     phone: data.client.phone,
@@ -136,7 +138,7 @@ export async function exportClientLedgerPdf(
   const data = getClientLedgerData(db, clientId)
   const dir = assertExportsDirWritable()
   return saveHtmlPdf(
-    renderLedgerHtml(data),
+    renderLedgerHtml(data, getBusinessName(db)),
     dir,
     ledgerPdfBasename(data.client.name),
     'credex-ledger'

@@ -12,6 +12,12 @@ export function printImageCell(src: string | null): string {
   return `<td class="image">${image}</td>`
 }
 
+export function printBrand(businessName: string | null | undefined): string {
+  const name = businessName?.trim()
+  if (!name) return ''
+  return `<div class="brand">${escapeHtml(name)}</div>`
+}
+
 export function printMast(options: {
   kicker: string
   name: string
@@ -73,6 +79,15 @@ const PRINT_CSS = `
   }
   body.ledger { page: ledger; min-height: 275mm; font-size: 10.5px; }
   body > * { flex: none; }
+  .brand {
+    margin: 0 0 12px;
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    line-height: 1.2;
+    text-transform: uppercase;
+  }
   .mast {
     display: flex;
     align-items: flex-start;
@@ -189,6 +204,7 @@ const PRINT_CSS = `
     overflow: hidden;
     clip: rect(0 0 0 0);
   }
+  body.ledger .brand { margin-bottom: 10px; font-size: 12px; }
   body.ledger .label { font-size: 9px; }
   body.ledger h1 { font-size: 26px; }
   body.ledger .phone { font-size: 12px; }

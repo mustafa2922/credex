@@ -83,5 +83,11 @@ export const migrations: { version: number; sql: string }[] = [
   {
     version: 6,
     sql: `ALTER TABLE payments DROP COLUMN reference;`
+  },
+  {
+    version: 7,
+    sql: `INSERT INTO app_meta (key, value)
+          SELECT 'business_name', ''
+          WHERE NOT EXISTS (SELECT 1 FROM app_meta WHERE key = 'business_name');`
   }
 ]

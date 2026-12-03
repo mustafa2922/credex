@@ -21,12 +21,17 @@ export type SettingsSnapshot = {
   dbSizeBytes: number | null
   configPath: string
   logsPath: string
+  businessName: string
   folders: {
     data: FolderInfo
     exports: FolderInfo
     backups: FolderInfo
   }
   osVersion: string
+}
+
+export type SetBusinessNameInput = {
+  businessName: string
 }
 
 export type StartupState = { ok: true } | { ok: false; path: string; reason: string }

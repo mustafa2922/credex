@@ -1,6 +1,6 @@
 # credex — Source of Truth (SOT)
 
-Last updated: 2026-11-27 · App version: 0.1.0 · DB schema: 6
+Last updated: 2026-12-03 · App version: 0.1.0 · DB schema: 7
 
 ## 0. How to use this file
 
@@ -40,7 +40,7 @@ Not built (do not add unless asked): cloud backup/sync, registration/licensing, 
 - **backupDir** (default `<Downloads>\credex\backups`): must not be inside dataDir; warn/confirm if on the same drive as dataDir. Settings **Run backup**: new dated folder `YYYY-MM-DD_HHmmss` under backupDir (` (2)`… on collision); SQLite online backup of `ledger.db` + copy of `files/` (plus empty `logs/`/`premigration/` so the snapshot is a valid dataDir); `integrity_check`; delete partial folder on failure. Manual only (no schedule).
 - Startup safety: if config exists but dataDir or `ledger.db` is missing/unreadable, show a blocking screen (Retry / Choose folder / Quit). NEVER create an empty DB in that case. Fresh install (no config): use defaults and write absolute paths to config.
 - Change data folder: reject UNC paths, nesting inside/around current dataDir; confirm on OneDrive/Dropbox/Google Drive/iCloud paths; target must be empty (copy) or a valid existing data folder (schema ≤ app's). Copy flow: WAL checkpoint → close DB → copy folder → open copy, `integrity_check`, compare row counts (clients, units, invoices, payments) → write config → relaunch. Any failure: remove partial copy, keep old config, relaunch. Never delete the old folder.
-- Settings page shows all three folders (path, status chip OK/Missing/Not writable/Not set, free space, Open/Change; Backups also has Run backup), app info (version, schema, DB file/size, config file, logs), Open config/logs, Copy diagnostics, update check, and theme toggle (dark/light; theme is localStorage + `window:theme`, not settings IPC).
+- Settings page shows business name (stored in `app_meta`; optional, ≤100; shown atop exported PDFs), all three folders (path, status chip OK/Missing/Not writable/Not set, free space, Open/Change; Backups also has Run backup), app info (version, schema, DB file/size, config file, logs), Open config/logs, Copy diagnostics, update check, and theme toggle (dark/light; theme is localStorage + `window:theme`, not settings IPC).
 
 ## 5. Architecture and code conventions
 
@@ -74,12 +74,13 @@ Migrations: forward-only, numbered, appended in `migrations.ts`, applied at star
 | 4   | `invoices(id, number nullable unique, client_id FK, invoice_date, status draft\|issued\|void, total, void_reason, issued_at, …)`; `invoice_lines(…)`; seeds `invoice_counter` in `app_meta` |
 | 5   | `payments(id, invoice_id FK, amount > 0, method cash\|cheque\|online, payment_date, reference, note, attachment_path, status active\|void, void_reason, voided_at, …)`                      |
 | 6   | Drop `payments.reference`                                                                                                                                                                   |
+| 7   | Seed `business_name` in `app_meta` (empty default; Settings editable)                                                                                                                       |
 
 Money: integer paisa (rates, totals, payments). Quantity: integer thousandths (max 3 decimals). Line total = round-half-up(rate × quantity / 1000) using integer/BigInt math. Invoice total = sum of line totals.
 
 ## 7. Business rules
 
-**Clients:** name required (1–100), phone optional (≤20; digits, spaces, + - ( )), duplicates allowed. No delete: active/inactive only. Inactive clients are hidden from pickers for new invoices; their history stays. Balance = sum of dues of the client's issued invoices. Ledger PDF (per client): same A4 document as the invoice PDF. Issued unpaid/partial only; grouped by invoice number and date; line rows with images + active payment rows; running balance; per-invoice subtotals; full-width footer totals (balance/received/due). Statement date is a small top-right line; title is `Ledger`; `credex` is the footer.
+**Clients:** name required (1–100), phone optional (≤20; digits, spaces, + - ( )), duplicates allowed. No delete: active/inactive only. Inactive clients are hidden from pickers for new invoices; their history stays. Balance = sum of dues of the client's issued invoices. Ledger PDF (per client): same A4 document as the invoice PDF. Optional business name from Settings leads above the mast. Issued unpaid/partial only; grouped by invoice number and date; line rows with images + active payment rows; running balance; per-invoice subtotals; full-width footer totals (balance/received/due). Statement date is a small top-right line; title is `Ledger`; `credex` is the footer.
 
 **Units:** name 1–30, unique case-insensitive. No delete. Inactive units can't be picked for new lines; existing lines keep their `unit_name` snapshot.
 
@@ -97,7 +98,7 @@ Money: integer paisa (rates, totals, payments). Quantity: integer thousandths (m
 - paid = sum of active payments; due = total − paid (never negative); payment status Unpaid / Partial / Paid is derived, never stored. Draft/void invoices report paid/due 0.
 - Client balance = sum of dues over issued invoices (= issued totals − active payments).
 
-**Invoice PDF:** A4 via hidden window `printToPDF` (`src/main/printHtml.ts` + `printPdf.ts`, shared with the ledger). Client name and phone lead; number is the title; date is a small top-right line (`16 Nov 2026`). Lines (image, name, unit, qty, rate, amount), active payments, then full-width total / paid / due. `credex` is the footer. "Hide rates" omits the rate column.
+**Invoice PDF:** A4 via hidden window `printToPDF` (`src/main/printHtml.ts` + `printPdf.ts`, shared with the ledger). Optional business name from Settings leads above the mast. Client name and phone lead the mast; number is the title; date is a small top-right line (`16 Nov 2026`). Lines (image, name, unit, qty, rate, amount), active payments, then full-width total / paid / due. `credex` is the footer. "Hide rates" omits the rate column.
 
 ## 8. IPC / preload API (`window.api`; exact channel names live in `src/preload/index.ts`)
 
@@ -109,7 +110,7 @@ Money: integer paisa (rates, totals, payments). Quantity: integer thousandths (m
 - **invoices:** save, get, list({ search, status, client_id, payment_status }), issue, reopen, void, deleteDraft, pickImage, saveImage, exportPdf({ hideRates })
 - **payments:** create({ client_id, invoice_id?, amount, method, payment_date, note?, attachment_path? } → { created: [{ invoice_id, invoice_number, amount }] }), preview({ client_id, invoice_id?, amount } → split or error; no writes), list({ invoice_id, client_id, status, search }), void, pickAttachment
 - **dashboard:** `getSummary` → receivable, open invoice count, collected this month, active clients, last-6-months invoiced/collected, issued payment-status counts, recent issued invoices (all money paisa; computed in main)
-- **settings:** get, copyDiagnostics, pickDirectory, inspectDataDir, changeDataDir, changeExportsDir, changeBackupDir, runBackup → `{ path, folderName }`, openPath, showInFolder, openConfig, openLogs
+- **settings:** get (includes `businessName`), setBusinessName, copyDiagnostics, pickDirectory, inspectDataDir, changeDataDir, changeExportsDir, changeBackupDir, runBackup → `{ path, folderName }`, openPath, showInFolder, openConfig, openLogs
 
 All inputs are zod-validated in main. The renderer never touches Node directly (contextIsolation on, nodeIntegration off, restricted CSP).
 

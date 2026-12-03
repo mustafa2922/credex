@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import type { SettingsSnapshot } from '../../../../shared/settings'
 import { Page } from '@renderer/components/layout/Page'
 import { AlertToast, type AlertAction, type AlertTone } from '@renderer/components/ui/AlertToast'
@@ -47,6 +47,9 @@ export function SettingsPage(): React.JSX.Element {
   const [loadError, setLoadError] = useState('')
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
+  const [businessName, setBusinessName] = useState('')
+  const [businessNameError, setBusinessNameError] = useState('')
+  const [savingBusinessName, setSavingBusinessName] = useState(false)
   const [alert, setAlert] = useState<AlertState | null>(null)
   const showAlert = useCallback(
     (message: string, title: string, tone: AlertTone, actions?: AlertAction[]): void => {
@@ -63,6 +66,8 @@ export function SettingsPage(): React.JSX.Element {
     try {
       const next = await window.api.settings.get()
       setSnap(next)
+      setBusinessName(next.businessName)
+      setBusinessNameError('')
       setLoadError('')
     } catch (error) {
       setLoadError(error instanceof Error ? error.message : 'Could not load settings')
@@ -77,6 +82,28 @@ export function SettingsPage(): React.JSX.Element {
   }, [refresh])
 
   useEffect(() => window.api?.onUpdateStatus(setStatus), [])
+
+  async function saveBusinessName(event: FormEvent): Promise<void> {
+    event.preventDefault()
+    if (!window.api?.settings) return
+    const trimmed = businessName.trim()
+    if (trimmed.length > 100) {
+      setBusinessNameError('Business name must be at most 100 characters')
+      return
+    }
+    setBusinessNameError('')
+    setSavingBusinessName(true)
+    try {
+      const next = await window.api.settings.setBusinessName({ businessName: trimmed })
+      setSnap(next)
+      setBusinessName(next.businessName)
+      showAlert('Business name saved.', 'Success', 'success')
+    } catch (error) {
+      setBusinessNameError(error instanceof Error ? error.message : 'Could not save business name')
+    } finally {
+      setSavingBusinessName(false)
+    }
+  }
 
   async function changeExports(): Promise<void> {
     if (!window.api?.settings) return
@@ -228,15 +255,53 @@ export function SettingsPage(): React.JSX.Element {
   }
 
   const folders = snap?.folders
+  const businessNameDirty = businessName.trim() !== (snap?.businessName ?? '')
 
   return (
-    <Page fullWidth hideDescription>
+    <Page hideDescription>
       <div className={styles.pageHeading}>
         <h2 className={styles.pageTitle}>Settings</h2>
-        <p className={styles.pageSubtitle}>Folders, appearance, and application status.</p>
+        <p className={styles.pageSubtitle}>
+          Business profile, folders, appearance, and app status.
+        </p>
       </div>
 
       <div className={styles.stack}>
+        <section className={styles.card} aria-labelledby="business-heading">
+          <h3 id="business-heading" className={styles.heading}>
+            Business
+          </h3>
+          <p className={styles.hint}>Shown at the top of exported invoice and ledger PDFs.</p>
+          <form className={styles.businessForm} onSubmit={(event) => void saveBusinessName(event)}>
+            <label className={styles.field}>
+              <span className={styles.label}>Business name</span>
+              <input
+                className={businessNameError ? styles.inputInvalid : styles.input}
+                value={businessName}
+                onChange={(event) => {
+                  setBusinessName(event.target.value)
+                  if (businessNameError) setBusinessNameError('')
+                }}
+                placeholder="Optional"
+                maxLength={100}
+                disabled={savingBusinessName || !!loadError}
+              />
+              {businessNameError ? (
+                <span className={styles.fieldError}>{businessNameError}</span>
+              ) : null}
+            </label>
+            <div className={styles.businessActions}>
+              <Button
+                type="submit"
+                variant="primary"
+                disabled={savingBusinessName || !businessNameDirty || !!loadError}
+              >
+                Save
+              </Button>
+            </div>
+          </form>
+        </section>
+
         <section className={styles.card} aria-labelledby="folders-heading">
           <h3 id="folders-heading" className={styles.heading}>
             Folders

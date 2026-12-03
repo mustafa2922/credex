@@ -251,7 +251,10 @@ function MoneyReadout({
 }): React.JSX.Element {
   return (
     <div className={emphasize ? styles.moneyFieldStrong : styles.moneyField} aria-live="polite">
-      <Money paisa={paisa} className={paisa == null ? styles.moneyAmountEmpty : styles.moneyAmount} />
+      <Money
+        paisa={paisa}
+        className={paisa == null ? styles.moneyAmountEmpty : styles.moneyAmount}
+      />
     </div>
   )
 }

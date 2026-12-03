@@ -37,6 +37,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+  flex-wrap: wrap;
 }
 
 .copy {
@@ -44,14 +45,77 @@
 }
 
 .heading {
+  margin: 0;
   font-size: 16px;
   font-weight: 600;
+  color: var(--color-text);
 }
 
 .hint {
-  margin-top: 4px;
+  margin: 4px 0 0;
   color: var(--color-text-muted);
   font-size: 13px;
+  line-height: 1.4;
+}
+
+.businessForm {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.input,
+.inputInvalid {
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-background);
+  color: var(--color-text);
+  font-size: 13px;
+}
+
+.input:hover:not(:disabled):not(:focus),
+.inputInvalid:hover:not(:disabled):not(:focus) {
+  border-color: color-mix(in srgb, var(--color-border) 55%, var(--color-text-muted));
+}
+
+.input:focus,
+.inputInvalid:focus {
+  outline: 2px solid var(--color-accent-soft);
+  outline-offset: 1px;
+}
+
+.inputInvalid {
+  border-color: #c96a6a;
+}
+
+.input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.fieldError {
+  font-size: 12px;
+  color: #e8a0a0;
+}
+
+.businessActions {
+  display: flex;
+  justify-content: flex-end;
 }
 
 .meta {
@@ -77,6 +141,7 @@
   margin: 0;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
+  word-break: break-all;
 }
 
 .actions {
@@ -95,7 +160,7 @@
 .folderList {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 0;
   margin-top: 16px;
 }
 
@@ -105,13 +170,17 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  padding-top: 12px;
+  padding: 14px 0;
   border-top: 1px solid var(--color-border);
 }
 
 .folderRow:first-child {
   padding-top: 0;
   border-top: 0;
+}
+
+.folderRow:last-child {
+  padding-bottom: 0;
 }
 
 .folderCopy {
@@ -141,7 +210,7 @@
 
 .warning {
   margin: 8px 0 0;
-  color: #e0c07a;
+  color: #c9a14a;
   font-size: 12px;
   line-height: 1.4;
 }

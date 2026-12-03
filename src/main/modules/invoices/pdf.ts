@@ -9,15 +9,21 @@ import { storedImageDataUri } from '../../files/images'
 import { assertExportsDirWritable } from '../../paths'
 import {
   escapeHtml,
+  printBrand,
   printImageCell,
   printMast,
   printTotals,
   renderPrintDocument
 } from '../../printHtml'
 import { saveHtmlPdf } from '../../printPdf'
+import { getBusinessName } from '../settings/service'
 import { getInvoice } from './service'
 
-function renderInvoiceHtml(invoice: InvoiceDetail, hideRates: boolean): string {
+function renderInvoiceHtml(
+  invoice: InvoiceDetail,
+  hideRates: boolean,
+  businessName: string
+): string {
   const rateHeader = hideRates ? '' : '<th class="num">Rate</th>'
   const rows = invoice.lines
     .map((line) => {
@@ -79,7 +85,7 @@ function renderInvoiceHtml(invoice: InvoiceDetail, hideRates: boolean): string {
       : [])
   ])
 
-  const body = `${printMast({
+  const body = `${printBrand(businessName)}${printMast({
     kicker: 'Bill to',
     name: invoice.client_name,
     phone: invoice.client_phone,
@@ -127,7 +133,7 @@ export async function exportInvoicePdf(
 
   const dir = assertExportsDirWritable()
   return saveHtmlPdf(
-    renderInvoiceHtml(invoice, hideRates),
+    renderInvoiceHtml(invoice, hideRates, getBusinessName(db)),
     dir,
     pdfExportBasename(invoice.number, hideRates),
     'credex-invoice'

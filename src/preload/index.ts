@@ -14,6 +14,7 @@ import type {
   ChangeFolderInput,
   ExportInvoicePdfResult,
   RunBackupResult,
+  SetBusinessNameInput,
   SettingsSnapshot,
   StartupState
 } from '../shared/settings'
@@ -72,6 +73,8 @@ const invoices = {
 
 const settings = {
   get: (): Promise<SettingsSnapshot> => ipcRenderer.invoke('settings:get'),
+  setBusinessName: (input: SetBusinessNameInput): Promise<SettingsSnapshot> =>
+    ipcRenderer.invoke('settings:setBusinessName', input),
   copyDiagnostics: (): Promise<string> => ipcRenderer.invoke('settings:copyDiagnostics'),
   pickDirectory: (title?: string): Promise<string | null> =>
     ipcRenderer.invoke('settings:pickDirectory', title),

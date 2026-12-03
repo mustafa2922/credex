@@ -98,7 +98,7 @@ export const screens: AppScreen[] = [
     id: 'settings',
     path: 'settings',
     label: 'Settings',
-    description: 'Appearance and application status.',
+    description: 'Business profile, folders, appearance, and app status.',
     icon: 'settings',
     Component: SettingsPage
   }
