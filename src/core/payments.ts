@@ -90,6 +90,74 @@ export function clientBalancePaisa(invoiceDues: readonly number[]): number {
   return Number(sum)
 }
 
+export type ClientOpenInvoiceSlice = {
+  total: number
+  paid: number
+  due: number
+  paymentStatus: PaymentStatus
+}
+
+export type ClientOpenBalances = {
+  totalBalance: number
+  paid: number
+  outstanding: number
+}
+
+function addPaisa(sum: bigint, amount: number, message: string): bigint {
+  assertSafeInteger(amount, message)
+  if (amount < 0) throw new Error(message)
+  return sum + BigInt(amount)
+}
+
+function paisaTotal(sum: bigint, message: string): number {
+  if (sum > MAX_SAFE) throw new Error(message)
+  return Number(sum)
+}
+
+/**
+ * Open-invoice balances for one client.
+ * Total balance is the sum of open (unpaid/partial) issued invoice totals.
+ * Paid is the sum of active payments on those open invoices.
+ * Outstanding is total balance − paid, matching the sum of open dues.
+ * Fully paid invoices and their payments are excluded.
+ */
+export function clientOpenBalancesPaisa(
+  invoices: readonly ClientOpenInvoiceSlice[]
+): ClientOpenBalances {
+  let totalBalance = 0n
+  let paid = 0n
+  let outstanding = 0n
+
+  for (const invoice of invoices) {
+    assertSafeInteger(invoice.total, 'Invoice total is invalid')
+    assertSafeInteger(invoice.paid, 'Paid amount is invalid')
+    assertSafeInteger(invoice.due, 'Due amount is invalid')
+    if (invoice.total < 0) throw new Error('Invoice total is invalid')
+    if (invoice.paid < 0) throw new Error('Paid amount is invalid')
+    if (invoice.due < 0) throw new Error('Due amount is invalid')
+    if (invoice.paymentStatus === 'paid' || invoice.due <= 0) continue
+
+    totalBalance = addPaisa(totalBalance, invoice.total, 'Invoice total is invalid')
+    paid = addPaisa(paid, invoice.paid, 'Paid amount is invalid')
+    outstanding = addPaisa(outstanding, invoice.due, 'Due amount is invalid')
+  }
+
+  return {
+    totalBalance: paisaTotal(totalBalance, 'Client balance is too large'),
+    paid: paisaTotal(paid, 'Client balance is too large'),
+    outstanding: paisaTotal(outstanding, 'Client balance is too large')
+  }
+}
+
+/** Sum non-negative paisa amounts. */
+export function sumPaisa(amounts: readonly number[]): number {
+  let sum = 0n
+  for (const amount of amounts) {
+    sum = addPaisa(sum, amount, 'Amount is invalid')
+  }
+  return paisaTotal(sum, 'Amount is too large')
+}
+
 export type AllocatableInvoice = {
   id: string
   number: string

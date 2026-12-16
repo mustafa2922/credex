@@ -176,6 +176,7 @@ export function ClientsPage(): React.JSX.Element {
   const [saving, setSaving] = useState(false)
   const [statusBusy, setStatusBusy] = useState(false)
   const [exportBusyId, setExportBusyId] = useState<string | null>(null)
+  const [balancesExportBusy, setBalancesExportBusy] = useState(false)
   const [alert, setAlert] = useState<AlertState | null>(null)
   const alertIdRef = useRef(0)
 
@@ -286,6 +287,35 @@ export function ClientsPage(): React.JSX.Element {
     }
   }
 
+  async function handleExportBalances(): Promise<void> {
+    if (!window.api?.clients?.exportBalancesPdf) return
+    setBalancesExportBusy(true)
+    try {
+      const exported = await window.api.clients.exportBalancesPdf()
+      if (exported.saved) {
+        showAlert(`Saved ${exported.filename}`, 'Success', 'success', [
+          {
+            label: 'Open file',
+            onClick: () => void window.api?.settings.openPath(exported.filePath)
+          },
+          {
+            label: 'Open folder',
+            onClick: () => void window.api?.settings.showInFolder(exported.filePath)
+          }
+        ])
+      }
+    } catch (error) {
+      showAlert(ipcErrorMessage(error), 'Could not export client balances', 'error', [
+        {
+          label: 'Change exports folder',
+          onClick: () => navigate('/settings')
+        }
+      ])
+    } finally {
+      setBalancesExportBusy(false)
+    }
+  }
+
   return (
     <Page fullWidth hideDescription>
       <div className={styles.pageHeading}>
@@ -317,13 +347,25 @@ export function ClientsPage(): React.JSX.Element {
             onChange={(next) => setStatusFilter(next as ClientListStatus)}
           />
         </div>
-        <Button
-          variant="primary"
-          disabled={!window.api?.clients}
-          onClick={() => setModal({ mode: 'create' })}
-        >
-          Add client
-        </Button>
+        <div className={styles.toolbarActions}>
+          <button
+            type="button"
+            className={styles.iconButton}
+            aria-label="Download client balances"
+            title="Download client balances"
+            disabled={!window.api?.clients?.exportBalancesPdf || balancesExportBusy}
+            onClick={() => void handleExportBalances()}
+          >
+            <Icon name="export" />
+          </button>
+          <Button
+            variant="primary"
+            disabled={!window.api?.clients}
+            onClick={() => setModal({ mode: 'create' })}
+          >
+            Add client
+          </Button>
+        </div>
       </div>
 
       <section className={styles.card} aria-labelledby="clients-table-heading">
@@ -349,7 +391,13 @@ export function ClientsPage(): React.JSX.Element {
                     <th scope="col">Name</th>
                     <th scope="col">Phone</th>
                     <th className={styles.num} scope="col">
-                      Balance
+                      Total balance
+                    </th>
+                    <th className={styles.num} scope="col">
+                      Paid
+                    </th>
+                    <th className={styles.num} scope="col">
+                      Outstanding Balance
                     </th>
                     <th scope="col">Status</th>
                     <th scope="col">
@@ -365,6 +413,12 @@ export function ClientsPage(): React.JSX.Element {
                     >
                       <td>{client.name}</td>
                       <td>{client.phone ?? '—'}</td>
+                      <td className={styles.num}>
+                        <Money paisa={client.total_balance} />
+                      </td>
+                      <td className={styles.num}>
+                        <Money paisa={client.paid} />
+                      </td>
                       <td className={styles.num}>
                         <Money paisa={client.balance} />
                       </td>
@@ -383,6 +437,7 @@ export function ClientsPage(): React.JSX.Element {
                             type="button"
                             className={styles.iconButton}
                             aria-label={`Download ledger for ${client.name}`}
+                            title="Download ledger"
                             disabled={
                               !window.api?.clients?.exportLedgerPdf || exportBusyId === client.id
                             }

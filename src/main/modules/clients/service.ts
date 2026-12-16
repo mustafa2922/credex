@@ -1,6 +1,6 @@
 import { randomUUID } from 'crypto'
 import type Database from 'better-sqlite3'
-import { clientBalancePaisa, invoicePaidAndDue } from '../../../core/payments'
+import { clientOpenBalancesPaisa, invoicePaidAndDue, sumPaisa } from '../../../core/payments'
 import type { Client, ClientListStatus, ListClientsParams } from '../../../shared/clients'
 import type { PaymentMethod } from '../../../shared/payments'
 import { listPaymentsForInvoice, sumActivePaymentsForInvoice } from '../payments/service'
@@ -67,24 +67,58 @@ export type ClientLedgerData = {
   invoices: ClientLedgerInvoice[]
 }
 
-function clientBalance(db: Database.Database, clientId: string): number {
+export type ClientBalancesRow = {
+  id: string
+  name: string
+  total_balance: number
+  paid: number
+  outstanding: number
+}
+
+export type ClientBalancesReport = {
+  clients: ClientBalancesRow[]
+  totals: {
+    total_balance: number
+    paid: number
+    outstanding: number
+  }
+}
+
+function clientOpenBalances(
+  db: Database.Database,
+  clientId: string
+): { total_balance: number; paid: number; balance: number } {
   const invoices = db
     .prepare(`SELECT id, total FROM invoices WHERE client_id = ? AND status = 'issued'`)
     .all(clientId) as IssuedInvoiceRow[]
-  const dues = invoices.map((invoice) => {
+  const slices = invoices.map((invoice) => {
     const paid = sumActivePaymentsForInvoice(db, invoice.id)
-    return invoicePaidAndDue('issued', invoice.total, paid).due
+    const money = invoicePaidAndDue('issued', invoice.total, paid)
+    return {
+      total: invoice.total,
+      paid: money.paid,
+      due: money.due,
+      paymentStatus: money.paymentStatus
+    }
   })
-  return clientBalancePaisa(dues)
+  const open = clientOpenBalancesPaisa(slices)
+  return {
+    total_balance: open.totalBalance,
+    paid: open.paid,
+    balance: open.outstanding
+  }
 }
 
 function mapRow(db: Database.Database, row: ClientRow): Client {
+  const money = clientOpenBalances(db, row.id)
   return {
     id: row.id,
     name: row.name,
     phone: row.phone,
     status: row.status,
-    balance: clientBalance(db, row.id),
+    total_balance: money.total_balance,
+    paid: money.paid,
+    balance: money.balance,
     created_at: row.created_at,
     updated_at: row.updated_at
   }
@@ -122,6 +156,25 @@ export function listClients(db: Database.Database, params: ListClientsParams): C
 export function getClient(db: Database.Database, id: string): Client | null {
   const row = getRow(db, id)
   return row ? mapRow(db, row) : null
+}
+
+/** Active clients with open-invoice totals, ordered by name. */
+export function getActiveClientBalancesReport(db: Database.Database): ClientBalancesReport {
+  const clients = listClients(db, { status: 'active' }).map((client) => ({
+    id: client.id,
+    name: client.name,
+    total_balance: client.total_balance,
+    paid: client.paid,
+    outstanding: client.balance
+  }))
+  return {
+    clients,
+    totals: {
+      total_balance: sumPaisa(clients.map((client) => client.total_balance)),
+      paid: sumPaisa(clients.map((client) => client.paid)),
+      outstanding: sumPaisa(clients.map((client) => client.outstanding))
+    }
+  }
 }
 
 /** Issued unpaid/partial invoices with lines and active payments, oldest first. */

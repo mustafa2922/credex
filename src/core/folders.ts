@@ -101,4 +101,9 @@ export function ledgerPdfBasename(clientName: string): string {
   return `${base} ledger.pdf`
 }
 
+/** Basename for the active-client balances PDF export. */
+export function clientBalancesPdfBasename(): string {
+  return 'Client balances.pdf'
+}
+
 export { dirname, join }

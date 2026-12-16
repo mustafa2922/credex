@@ -1,6 +1,6 @@
 # credex — Source of Truth (SOT)
 
-Last updated: 2026-12-03 · App version: 0.1.0 · DB schema: 7
+Last updated: 2026-12-13 · App version: 0.1.0 · DB schema: 7
 
 ## 0. How to use this file
 
@@ -12,7 +12,7 @@ Last updated: 2026-12-03 · App version: 0.1.0 · DB schema: 7
 ## 1. Product
 
 Offline Windows desktop ledger for a garments/DTF printing shop: clients, sales invoices (many design lines each, with images), payments against invoices, per-client balance. One install = one business, one user, no login/roles/PIN. Works fully offline.
-Not built (do not add unless asked): cloud backup/sync, registration/licensing, other reports beyond client ledger PDF, Excel export, Urdu/RTL, discounts, taxes, advances/credit, dedicated backup restore UI (dated snapshots from Run backup can be opened later via Change data folder → use existing).
+Not built (do not add unless asked): cloud backup/sync, registration/licensing, other reports beyond client ledger PDF and client balances PDF, Excel export, Urdu/RTL, discounts, taxes, advances/credit, dedicated backup restore UI (dated snapshots from Run backup can be opened later via Change data folder → use existing).
 
 ## 2. Stack and commands
 
@@ -36,7 +36,7 @@ Not built (do not add unless asked): cloud backup/sync, registration/licensing, 
 - `config.json` in Electron `userData`: `{ dataDir, exportsDir, backupDir }`, absolute paths, atomic writes (temp + rename), zod-validated. Existing config is authoritative. Exception: legacy configs with missing/null `backupDir` are rewritten once to the default backup path.
 - `src/main/paths.ts` is the ONLY place that resolves app folder paths (`dataDir` / `exportsDir` / `backupDir`, derived dirs, and OS temp). No other code calls `app.getPath` for folders or hardcodes them.
 - **dataDir** (default `userData`): `ledger.db` (+ `-wal`, `-shm`), `files/` (images and attachments), `logs/`, `premigration/` (safety copies). Self-contained: the DB stores filenames only, never absolute paths.
-- **exportsDir** (default `<Downloads>\credex`): PDFs auto-save here, named by invoice number (`INV-0007.pdf`, then `INV-0007 (2).pdf`; never overwrite; ` - no rates` suffix when rates hidden) or client ledger (`{Client} ledger.pdf`). Toast with Open file / Open folder. Write failures show an error toast with path, reason and "Change exports folder".
+- **exportsDir** (default `<Downloads>\credex`): PDFs auto-save here, named by invoice number (`INV-0007.pdf`, then `INV-0007 (2).pdf`; never overwrite; ` - no rates` suffix when rates hidden), client ledger (`{Client} ledger.pdf`), or client balances (`Client balances.pdf`). Toast with Open file / Open folder. Write failures show an error toast with path, reason and "Change exports folder".
 - **backupDir** (default `<Downloads>\credex\backups`): must not be inside dataDir; warn/confirm if on the same drive as dataDir. Settings **Run backup**: new dated folder `YYYY-MM-DD_HHmmss` under backupDir (` (2)`… on collision); SQLite online backup of `ledger.db` + copy of `files/` (plus empty `logs/`/`premigration/` so the snapshot is a valid dataDir); `integrity_check`; delete partial folder on failure. Manual only (no schedule).
 - Startup safety: if config exists but dataDir or `ledger.db` is missing/unreadable, show a blocking screen (Retry / Choose folder / Quit). NEVER create an empty DB in that case. Fresh install (no config): use defaults and write absolute paths to config.
 - Change data folder: reject UNC paths, nesting inside/around current dataDir; confirm on OneDrive/Dropbox/Google Drive/iCloud paths; target must be empty (copy) or a valid existing data folder (schema ≤ app's). Copy flow: WAL checkpoint → close DB → copy folder → open copy, `integrity_check`, compare row counts (clients, units, invoices, payments) → write config → relaunch. Any failure: remove partial copy, keep old config, relaunch. Never delete the old folder.
@@ -80,7 +80,7 @@ Money: integer paisa (rates, totals, payments). Quantity: integer thousandths (m
 
 ## 7. Business rules
 
-**Clients:** name required (1–100), phone optional (≤20; digits, spaces, + - ( )), duplicates allowed. No delete: active/inactive only. Inactive clients are hidden from pickers for new invoices; their history stays. Balance = sum of dues of the client's issued invoices. Ledger PDF (per client): same A4 document as the invoice PDF. Optional business name from Settings leads above the mast. Issued unpaid/partial only; grouped by invoice number and date; line rows with images + active payment rows; running balance; per-invoice subtotals; full-width footer totals (balance/received/due). Statement date is a small top-right line; title is `Ledger`; `credex` is the footer.
+**Clients:** name required (1–100), phone optional (≤20; digits, spaces, + - ( )), duplicates allowed. No delete: active/inactive only. Inactive clients are hidden from pickers for new invoices; their history stays. Balance = sum of dues of the client's issued invoices. Open balances: Total balance = sum of totals of open (issued unpaid/partial) invoices; Paid = active payments on those open invoices; Outstanding Balance = Total balance − Paid (= client balance). Fully paid invoices and their payments are excluded. Clients table shows Name, Phone, Total balance, Paid, Outstanding Balance, Status. Ledger PDF (per client): same A4 document as the invoice PDF. Optional business name from Settings leads above the mast. Issued unpaid/partial only; grouped by invoice number and date; line rows with images + active payment rows; running balance; per-invoice subtotals; full-width footer totals (balance/received/due). Statement date is a small top-right line; title is `Ledger`; `credex` is the footer. Balances PDF: all active clients, including zero balances; same A4 style; columns Name, Total balance, Paid, Outstanding Balance; grand total row at the end; ignores search/status filter. Filename `Client balances.pdf`.
 
 **Units:** name 1–30, unique case-insensitive. No delete. Inactive units can't be picked for new lines; existing lines keep their `unit_name` snapshot.
 
@@ -105,7 +105,7 @@ Money: integer paisa (rates, totals, payments). Quantity: integer thousandths (m
 - **app:** `info` → `{ version, schema }`; `startup` / `retryStartup` / `chooseDataDir` / `quit`
 - **updates:** `checkUpdates`, `installUpdate`; event `update-status`
 - **window:** theme, minimize, toggle-maximize, close, is-maximized, maximized event (custom title bar)
-- **clients:** list({ search, status }), create, update, setStatus, exportLedgerPdf({ client_id })
+- **clients:** list({ search, status }), create, update, setStatus, exportLedgerPdf({ client_id }), exportBalancesPdf()
 - **units:** list({ search, status }), create, update, setStatus
 - **invoices:** save, get, list({ search, status, client_id, payment_status }), issue, reopen, void, deleteDraft, pickImage, saveImage, exportPdf({ hideRates })
 - **payments:** create({ client_id, invoice_id?, amount, method, payment_date, note?, attachment_path? } → { created: [{ invoice_id, invoice_number, amount }] }), preview({ client_id, invoice_id?, amount } → split or error; no writes), list({ invoice_id, client_id, status, search }), void, pickAttachment
@@ -125,4 +125,4 @@ All inputs are zod-validated in main. The renderer never touches Node directly (
 
 ## 10. Quality
 
-Unit tests (vitest) for everything in `src/core` and pure helpers (path validation, unique filenames). Cover: line totals/rounding, due and status, void restoring due, client balance = issued totals − active payments.
+Unit tests (vitest) for everything in `src/core` and pure helpers (path validation, unique filenames). Cover: line totals/rounding, due and status, void restoring due, client balance = issued totals − active payments, open-invoice total/paid/outstanding excluding paid invoices.

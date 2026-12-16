@@ -1,7 +1,7 @@
 import type Database from 'better-sqlite3'
 import { formatQuantityThousandths, formatRupees } from '../../../core/money'
 import { formatPrintDate, localIsoDate } from '../../../core/printDate'
-import { ledgerPdfBasename } from '../../../core/folders'
+import { clientBalancesPdfBasename, ledgerPdfBasename } from '../../../core/folders'
 import { paymentMethodLabel, type PaymentMethod } from '../../../shared/payments'
 import type { ExportInvoicePdfResult } from '../../../shared/settings'
 import { storedImageDataUri } from '../../files/images'
@@ -16,7 +16,12 @@ import {
 } from '../../printHtml'
 import { saveHtmlPdf } from '../../printPdf'
 import { getBusinessName } from '../settings/service'
-import { getClientLedgerData, type ClientLedgerData } from './service'
+import {
+  getActiveClientBalancesReport,
+  getClientLedgerData,
+  type ClientBalancesReport,
+  type ClientLedgerData
+} from './service'
 
 function paymentDescription(method: PaymentMethod, note: string | null): string {
   const label = paymentMethodLabel(method)
@@ -142,5 +147,77 @@ export async function exportClientLedgerPdf(
     dir,
     ledgerPdfBasename(data.client.name),
     'credex-ledger'
+  )
+}
+
+function renderClientBalancesHtml(data: ClientBalancesReport, businessName: string): string {
+  const rows =
+    data.clients.length > 0
+      ? data.clients
+          .map(
+            (client) => `<tr>
+        <td class="item">${escapeHtml(client.name)}</td>
+        <td class="num">${escapeHtml(formatRupees(client.total_balance))}</td>
+        <td class="num">${escapeHtml(formatRupees(client.paid))}</td>
+        <td class="num">${escapeHtml(formatRupees(client.outstanding))}</td>
+      </tr>`
+          )
+          .join('')
+      : '<tr><td colspan="4">No active clients.</td></tr>'
+
+  const totalsRow = `<tr class="subtotal">
+      <td>Total</td>
+      <td class="num">${escapeHtml(formatRupees(data.totals.total_balance))}</td>
+      <td class="num">${escapeHtml(formatRupees(data.totals.paid))}</td>
+      <td class="num">${escapeHtml(formatRupees(data.totals.outstanding))}</td>
+    </tr>`
+
+  const body = `${printBrand(businessName)}${printMast({
+    kicker: 'Clients',
+    name: 'Client balances',
+    phone: null,
+    date: formatPrintDate(localIsoDate()),
+    title: 'Balances'
+  })}
+    <table>
+      <colgroup>
+        <col />
+        <col style="width: 38mm" />
+        <col style="width: 38mm" />
+        <col style="width: 42mm" />
+      </colgroup>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th class="num">Total balance</th>
+          <th class="num">Paid</th>
+          <th class="num">Outstanding Balance</th>
+        </tr>
+      </thead>
+      <tbody>${rows}${totalsRow}</tbody>
+    </table>
+    ${printTotals([
+      { label: 'Total balance', amount: formatRupees(data.totals.total_balance) },
+      { label: 'Paid', amount: formatRupees(data.totals.paid) },
+      { label: 'Outstanding Balance', amount: formatRupees(data.totals.outstanding), due: true }
+    ])}`
+
+  return renderPrintDocument({
+    title: 'Client balances',
+    ledger: true,
+    body
+  })
+}
+
+export async function exportClientBalancesPdf(
+  db: Database.Database
+): Promise<ExportInvoicePdfResult> {
+  const data = getActiveClientBalancesReport(db)
+  const dir = assertExportsDirWritable()
+  return saveHtmlPdf(
+    renderClientBalancesHtml(data, getBusinessName(db)),
+    dir,
+    clientBalancesPdfBasename(),
+    'credex-balances'
   )
 }

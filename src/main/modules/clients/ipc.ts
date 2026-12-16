@@ -4,13 +4,14 @@ import { ZodError } from 'zod'
 import type { Client } from '../../../shared/clients'
 import {
   createClientSchema,
+  exportClientBalancesSchema,
   exportClientLedgerSchema,
   formatZodError,
   listClientsSchema,
   setClientStatusSchema,
   updateClientSchema
 } from './schemas'
-import { exportClientLedgerPdf } from './pdf'
+import { exportClientBalancesPdf, exportClientLedgerPdf } from './pdf'
 import { createClient, listClients, setClientStatus, updateClient } from './service'
 
 function invoke<T>(fn: () => T): T {
@@ -57,6 +58,18 @@ export function registerClientsIpc(db: Database.Database): void {
     try {
       const input = exportClientLedgerSchema.parse(raw ?? {})
       return await exportClientLedgerPdf(db, input.client_id)
+    } catch (error) {
+      if (error instanceof ZodError) {
+        throw new Error(formatZodError(error), { cause: error })
+      }
+      throw error
+    }
+  })
+
+  ipcMain.handle('clients:exportBalancesPdf', async (_event, raw: unknown) => {
+    try {
+      exportClientBalancesSchema.parse(raw ?? {})
+      return await exportClientBalancesPdf(db)
     } catch (error) {
       if (error instanceof ZodError) {
         throw new Error(formatZodError(error), { cause: error })

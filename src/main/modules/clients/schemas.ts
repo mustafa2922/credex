@@ -52,6 +52,8 @@ export const exportClientLedgerSchema = z.object({
   client_id: clientIdSchema
 })
 
+export const exportClientBalancesSchema = z.object({}).optional().default({})
+
 export function formatZodError(error: z.ZodError): string {
   return error.issues.map((issue) => issue.message).join(' ')
 }

@@ -40,7 +40,9 @@ const clients = {
   setStatus: (input: { id: string; status: 'active' | 'inactive' }): Promise<Client> =>
     ipcRenderer.invoke('clients:setStatus', input),
   exportLedgerPdf: (input: ExportClientLedgerInput): Promise<ExportInvoicePdfResult> =>
-    ipcRenderer.invoke('clients:exportLedgerPdf', input)
+    ipcRenderer.invoke('clients:exportLedgerPdf', input),
+  exportBalancesPdf: (): Promise<ExportInvoicePdfResult> =>
+    ipcRenderer.invoke('clients:exportBalancesPdf')
 }
 
 const units = {

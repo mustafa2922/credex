@@ -3,10 +3,12 @@ import {
   allocateOldestFirst,
   assertPaymentWithinDue,
   clientBalancePaisa,
+  clientOpenBalancesPaisa,
   invoiceDuePaisa,
   invoicePaidAndDue,
   paymentStatusFromAmounts,
   sumActivePaymentsPaisa,
+  sumPaisa,
   type AllocatableInvoice
 } from './payments'
 
@@ -100,6 +102,94 @@ describe('clientBalancePaisa', () => {
     const totalIssued = 10_000 + 5_000
     const totalActivePayments = 4_000 + 5_000
     expect(clientBalancePaisa(dues)).toBe(totalIssued - totalActivePayments)
+  })
+})
+
+describe('clientOpenBalancesPaisa', () => {
+  test('sums open invoice totals, payments on those invoices, and outstanding dues', () => {
+    const unpaid = invoicePaidAndDue('issued', 10_000, 0)
+    const partial = invoicePaidAndDue('issued', 8_000, 3_000)
+    const paid = invoicePaidAndDue('issued', 5_000, 5_000)
+
+    expect(
+      clientOpenBalancesPaisa([
+        { total: 10_000, paid: unpaid.paid, due: unpaid.due, paymentStatus: unpaid.paymentStatus },
+        {
+          total: 8_000,
+          paid: partial.paid,
+          due: partial.due,
+          paymentStatus: partial.paymentStatus
+        },
+        { total: 5_000, paid: paid.paid, due: paid.due, paymentStatus: paid.paymentStatus }
+      ])
+    ).toEqual({
+      totalBalance: 18_000,
+      paid: 3_000,
+      outstanding: 15_000
+    })
+  })
+
+  test('excludes fully paid invoices so paid cannot exceed open totals', () => {
+    const paid = invoicePaidAndDue('issued', 12_000, 12_000)
+    const unpaid = invoicePaidAndDue('issued', 4_000, 0)
+    const open = clientOpenBalancesPaisa([
+      { total: 12_000, paid: paid.paid, due: paid.due, paymentStatus: paid.paymentStatus },
+      { total: 4_000, paid: unpaid.paid, due: unpaid.due, paymentStatus: unpaid.paymentStatus }
+    ])
+    expect(open).toEqual({ totalBalance: 4_000, paid: 0, outstanding: 4_000 })
+    expect(open.paid).toBeLessThanOrEqual(open.totalBalance)
+    expect(open.outstanding).toBe(open.totalBalance - open.paid)
+  })
+
+  test('returns zeros when the client has no open invoices', () => {
+    expect(clientOpenBalancesPaisa([])).toEqual({
+      totalBalance: 0,
+      paid: 0,
+      outstanding: 0
+    })
+    const paid = invoicePaidAndDue('issued', 7_000, 7_000)
+    expect(
+      clientOpenBalancesPaisa([
+        { total: 7_000, paid: paid.paid, due: paid.due, paymentStatus: paid.paymentStatus }
+      ])
+    ).toEqual({ totalBalance: 0, paid: 0, outstanding: 0 })
+  })
+
+  test('void restoring due puts the invoice back into open balances', () => {
+    const beforeVoid = invoicePaidAndDue('issued', 10_000, 10_000)
+    expect(
+      clientOpenBalancesPaisa([
+        {
+          total: 10_000,
+          paid: beforeVoid.paid,
+          due: beforeVoid.due,
+          paymentStatus: beforeVoid.paymentStatus
+        }
+      ])
+    ).toEqual({ totalBalance: 0, paid: 0, outstanding: 0 })
+
+    const afterVoid = invoicePaidAndDue('issued', 10_000, 4_000)
+    expect(
+      clientOpenBalancesPaisa([
+        {
+          total: 10_000,
+          paid: afterVoid.paid,
+          due: afterVoid.due,
+          paymentStatus: afterVoid.paymentStatus
+        }
+      ])
+    ).toEqual({ totalBalance: 10_000, paid: 4_000, outstanding: 6_000 })
+  })
+})
+
+describe('sumPaisa', () => {
+  test('sums non-negative paisa amounts', () => {
+    expect(sumPaisa([])).toBe(0)
+    expect(sumPaisa([100, 250, 0])).toBe(350)
+  })
+
+  test('rejects negative amounts', () => {
+    expect(() => sumPaisa([-1])).toThrow(/invalid/)
   })
 })
 

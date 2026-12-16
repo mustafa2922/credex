@@ -5,6 +5,7 @@ import {
   isSyncFolderPath,
   isUncPath,
   pathsOverlap,
+  clientBalancesPdfBasename,
   ledgerPdfBasename,
   pdfExportBasename,
   sameDrive,
@@ -71,6 +72,12 @@ describe('ledgerPdfBasename', () => {
     expect(ledgerPdfBasename('Papa Garments')).toBe('Papa Garments ledger.pdf')
     expect(ledgerPdfBasename('A/B:C')).toBe('A-B-C ledger.pdf')
     expect(ledgerPdfBasename('   ')).toBe('client ledger.pdf')
+  })
+})
+
+describe('clientBalancesPdfBasename', () => {
+  it('names the active-client balances PDF', () => {
+    expect(clientBalancesPdfBasename()).toBe('Client balances.pdf')
   })
 })
 
