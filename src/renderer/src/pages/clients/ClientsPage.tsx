@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
-import type { Client, ClientListStatus } from '../../../../shared/clients'
+import type { Client, ClientInvoiceCounts, ClientListStatus } from '../../../../shared/clients'
 import { ipcErrorMessage } from '../../../../shared/ipcError'
 import { Icon } from '@renderer/components/icons/Icon'
 import { Page } from '@renderer/components/layout/Page'
@@ -36,6 +36,72 @@ type ClientFormModalProps = {
   busy: boolean
   onClose: () => void
   onSubmit: (name: string, phone: string) => Promise<void>
+}
+
+type TipPoint = { top: number; left: number }
+
+function InvoiceCountsCell({ counts }: { counts: ClientInvoiceCounts }): React.JSX.Element {
+  const ref = useRef<HTMLSpanElement>(null)
+  const [tip, setTip] = useState<TipPoint | null>(null)
+
+  function show(): void {
+    const rect = ref.current?.getBoundingClientRect()
+    if (!rect) return
+    setTip({ top: rect.top - 8, left: rect.left + rect.width / 2 })
+  }
+
+  function hide(): void {
+    setTip(null)
+  }
+
+  const label = `${counts.total} issued invoices: ${counts.paid} paid, ${counts.partial} partial, ${counts.unpaid} unpaid`
+
+  return (
+    <>
+      <span
+        ref={ref}
+        className={styles.invoiceTotal}
+        tabIndex={0}
+        aria-label={label}
+        onMouseEnter={show}
+        onMouseLeave={hide}
+        onFocus={show}
+        onBlur={hide}
+      >
+        {counts.total}
+      </span>
+      {tip ? (
+        <div
+          className={styles.invoiceTooltip}
+          style={{ top: tip.top, left: tip.left }}
+          role="tooltip"
+        >
+          <div className={styles.invoiceTooltipTitle}>Issued</div>
+          <div className={styles.invoiceTooltipRow}>
+            <span className={styles.invoiceTooltipKey}>
+              <i className={`${styles.dot} ${styles.dotPaid}`} />
+              Paid
+            </span>
+            <strong>{counts.paid}</strong>
+          </div>
+          <div className={styles.invoiceTooltipRow}>
+            <span className={styles.invoiceTooltipKey}>
+              <i className={`${styles.dot} ${styles.dotPartial}`} />
+              Partial
+            </span>
+            <strong>{counts.partial}</strong>
+          </div>
+          <div className={styles.invoiceTooltipRow}>
+            <span className={styles.invoiceTooltipKey}>
+              <i className={`${styles.dot} ${styles.dotUnpaid}`} />
+              Unpaid
+            </span>
+            <strong>{counts.unpaid}</strong>
+          </div>
+        </div>
+      ) : null}
+    </>
+  )
 }
 
 function validateClientForm(name: string, phone: string): FormErrors {
@@ -389,7 +455,6 @@ export function ClientsPage(): React.JSX.Element {
                 <thead>
                   <tr>
                     <th scope="col">Name</th>
-                    <th scope="col">Phone</th>
                     <th className={styles.num} scope="col">
                       Total balance
                     </th>
@@ -399,6 +464,7 @@ export function ClientsPage(): React.JSX.Element {
                     <th className={styles.num} scope="col">
                       Outstanding Balance
                     </th>
+                    <th scope="col">Invoices</th>
                     <th scope="col">Status</th>
                     <th scope="col">
                       <span className={styles.visuallyHidden}>Actions</span>
@@ -412,7 +478,6 @@ export function ClientsPage(): React.JSX.Element {
                       className={client.status === 'inactive' ? styles.rowInactive : undefined}
                     >
                       <td>{client.name}</td>
-                      <td>{client.phone ?? '—'}</td>
                       <td className={styles.num}>
                         <Money paisa={client.total_balance} />
                       </td>
@@ -421,6 +486,9 @@ export function ClientsPage(): React.JSX.Element {
                       </td>
                       <td className={styles.num}>
                         <Money paisa={client.balance} />
+                      </td>
+                      <td className={styles.num}>
+                        <InvoiceCountsCell counts={client.invoice_counts} />
                       </td>
                       <td>
                         <span

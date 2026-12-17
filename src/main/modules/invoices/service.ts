@@ -1,7 +1,7 @@
 import { randomUUID } from 'crypto'
 import type Database from 'better-sqlite3'
 import { invoiceTotalPaisa, lineTotalPaisa } from '../../../core/money'
-import { invoicePaidAndDue } from '../../../core/payments'
+import { invoicePaidAndDue, invoicePreviousBalancePaisa } from '../../../core/payments'
 import {
   INVOICE_IMAGE_NAME,
   type InvoiceDetail,
@@ -130,6 +130,47 @@ export function getInvoice(db: Database.Database, id: string): InvoiceDetail | n
   const row = getInvoiceRow(db, id)
   if (!row) return null
   return mapDetail(db, row, listLineRows(db, id))
+}
+
+/**
+ * Sum of dues on the client's issued unpaid/partial invoices.
+ * Pass excludeInvoiceId when printing or editing an existing invoice.
+ */
+export function getPreviousBalanceForClient(
+  db: Database.Database,
+  clientId: string,
+  excludeInvoiceId?: string | null
+): number {
+  const others = (
+    excludeInvoiceId
+      ? (db
+          .prepare(
+            `SELECT id, total
+             FROM invoices
+             WHERE client_id = ? AND status = 'issued' AND id != ?`
+          )
+          .all(clientId, excludeInvoiceId) as Array<{ id: string; total: number }>)
+      : (db
+          .prepare(
+            `SELECT id, total
+             FROM invoices
+             WHERE client_id = ? AND status = 'issued'`
+          )
+          .all(clientId) as Array<{ id: string; total: number }>)
+  )
+
+  const dues = others.map((invoice) => {
+    const paid = sumActivePaymentsForInvoice(db, invoice.id)
+    return invoicePaidAndDue('issued', invoice.total, paid).due
+  })
+  return invoicePreviousBalancePaisa(dues)
+}
+
+/** Previous balance for an existing invoice (excludes that invoice). */
+export function getInvoicePreviousBalance(db: Database.Database, invoiceId: string): number {
+  const row = getInvoiceRow(db, invoiceId)
+  if (!row) throw new Error('Invoice not found')
+  return getPreviousBalanceForClient(db, row.client_id, invoiceId)
 }
 
 export function listInvoices(db: Database.Database, params: ListInvoicesParams): InvoiceSummary[] {

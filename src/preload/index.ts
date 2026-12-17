@@ -70,7 +70,11 @@ const invoices = {
   saveImage: (bytes: Uint8Array): Promise<string> =>
     ipcRenderer.invoke('invoices:saveImage', bytes),
   exportPdf: (input: ExportInvoicePdfInput): Promise<ExportInvoicePdfResult> =>
-    ipcRenderer.invoke('invoices:exportPdf', input)
+    ipcRenderer.invoke('invoices:exportPdf', input),
+  previousBalance: (input: {
+    client_id: string
+    exclude_invoice_id?: string
+  }): Promise<number> => ipcRenderer.invoke('invoices:previousBalance', input)
 }
 
 const settings = {

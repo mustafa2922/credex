@@ -6,6 +6,7 @@ import {
   clientOpenBalancesPaisa,
   invoiceDuePaisa,
   invoicePaidAndDue,
+  invoicePreviousBalancePaisa,
   paymentStatusFromAmounts,
   sumActivePaymentsPaisa,
   sumPaisa,
@@ -102,6 +103,29 @@ describe('clientBalancePaisa', () => {
     const totalIssued = 10_000 + 5_000
     const totalActivePayments = 4_000 + 5_000
     expect(clientBalancePaisa(dues)).toBe(totalIssued - totalActivePayments)
+  })
+})
+
+describe('invoicePreviousBalancePaisa', () => {
+  test('sums dues of other issued invoices and ignores fully paid ones', () => {
+    const otherPartial = invoiceDuePaisa(10_000, 4_000)
+    const otherPaid = invoiceDuePaisa(5_000, 5_000)
+    const otherUnpaid = invoiceDuePaisa(3_000, 0)
+    expect(invoicePreviousBalancePaisa([otherPartial, otherPaid, otherUnpaid])).toBe(9_000)
+  })
+
+  test('excludes the printed invoice due from the client balance', () => {
+    const otherDues = [6_000, 2_000]
+    const thisDue = 4_000
+    expect(invoicePreviousBalancePaisa(otherDues)).toBe(8_000)
+    expect(invoicePreviousBalancePaisa(otherDues)).toBe(
+      clientBalancePaisa([...otherDues, thisDue]) - thisDue
+    )
+  })
+
+  test('is zero when the client has no other open invoices', () => {
+    expect(invoicePreviousBalancePaisa([])).toBe(0)
+    expect(invoicePreviousBalancePaisa([0, 0])).toBe(0)
   })
 })
 

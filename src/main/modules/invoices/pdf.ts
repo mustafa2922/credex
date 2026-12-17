@@ -17,12 +17,13 @@ import {
 } from '../../printHtml'
 import { saveHtmlPdf } from '../../printPdf'
 import { getBusinessName } from '../settings/service'
-import { getInvoice } from './service'
+import { getInvoice, getInvoicePreviousBalance } from './service'
 
 function renderInvoiceHtml(
   invoice: InvoiceDetail,
   hideRates: boolean,
-  businessName: string
+  businessName: string,
+  previousBalance: number
 ): string {
   const rateHeader = hideRates ? '' : '<th class="num">Rate</th>'
   const rows = invoice.lines
@@ -76,6 +77,7 @@ function renderInvoiceHtml(
       : ''
   const showSettlement = activePayments.length > 0 || invoice.status === 'issued'
   const totals = printTotals([
+    { label: 'Previous balance', amount: formatRupees(previousBalance) },
     { label: 'Total', amount: formatRupees(invoice.total) },
     ...(showSettlement
       ? [
@@ -131,9 +133,10 @@ export async function exportInvoicePdf(
   const invoice = getInvoice(db, id)
   if (!invoice) throw new Error('Invoice not found')
 
+  const previousBalance = getInvoicePreviousBalance(db, id)
   const dir = assertExportsDirWritable()
   return saveHtmlPdf(
-    renderInvoiceHtml(invoice, hideRates, getBusinessName(db)),
+    renderInvoiceHtml(invoice, hideRates, getBusinessName(db), previousBalance),
     dir,
     pdfExportBasename(invoice.number, hideRates),
     'credex-invoice'

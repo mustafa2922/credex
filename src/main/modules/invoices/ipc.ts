@@ -9,12 +9,14 @@ import {
   formatZodError,
   invoiceIdSchema,
   listInvoicesSchema,
+  previousBalanceSchema,
   saveInvoiceSchema,
   voidInvoiceSchema
 } from './schemas'
 import {
   deleteDraftInvoice,
   getInvoice,
+  getPreviousBalanceForClient,
   issueInvoice,
   listInvoices,
   reopenInvoice,
@@ -135,4 +137,11 @@ export function registerInvoicesIpc(db: Database.Database): void {
       throw error
     }
   })
+
+  ipcMain.handle('invoices:previousBalance', (_, raw: unknown): number =>
+    invoke(() => {
+      const input = previousBalanceSchema.parse(raw ?? {})
+      return getPreviousBalanceForClient(db, input.client_id, input.exclude_invoice_id)
+    })
+  )
 }

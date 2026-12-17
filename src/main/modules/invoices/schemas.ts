@@ -60,6 +60,11 @@ export const exportInvoiceSchema = z.object({
   hideRates: z.boolean().optional().default(false)
 })
 
+export const previousBalanceSchema = z.object({
+  client_id: z.string().uuid('Invalid client id'),
+  exclude_invoice_id: invoiceIdSchema.optional()
+})
+
 export function formatZodError(error: z.ZodError): string {
   return error.issues.map((issue) => issue.message).join(' ')
 }

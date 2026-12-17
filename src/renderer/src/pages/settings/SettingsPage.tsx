@@ -258,7 +258,7 @@ export function SettingsPage(): React.JSX.Element {
   const businessNameDirty = businessName.trim() !== (snap?.businessName ?? '')
 
   return (
-    <Page hideDescription>
+    <Page fullWidth hideDescription>
       <div className={styles.pageHeading}>
         <h2 className={styles.pageTitle}>Settings</h2>
         <p className={styles.pageSubtitle}>

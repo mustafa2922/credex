@@ -87,13 +87,24 @@ export type ClientBalancesReport = {
 function clientOpenBalances(
   db: Database.Database,
   clientId: string
-): { total_balance: number; paid: number; balance: number } {
+): {
+  total_balance: number
+  paid: number
+  balance: number
+  invoice_counts: { total: number; paid: number; partial: number; unpaid: number }
+} {
   const invoices = db
     .prepare(`SELECT id, total FROM invoices WHERE client_id = ? AND status = 'issued'`)
     .all(clientId) as IssuedInvoiceRow[]
+  let paidCount = 0
+  let partialCount = 0
+  let unpaidCount = 0
   const slices = invoices.map((invoice) => {
     const paid = sumActivePaymentsForInvoice(db, invoice.id)
     const money = invoicePaidAndDue('issued', invoice.total, paid)
+    if (money.paymentStatus === 'paid') paidCount += 1
+    else if (money.paymentStatus === 'partial') partialCount += 1
+    else unpaidCount += 1
     return {
       total: invoice.total,
       paid: money.paid,
@@ -105,7 +116,13 @@ function clientOpenBalances(
   return {
     total_balance: open.totalBalance,
     paid: open.paid,
-    balance: open.outstanding
+    balance: open.outstanding,
+    invoice_counts: {
+      total: invoices.length,
+      paid: paidCount,
+      partial: partialCount,
+      unpaid: unpaidCount
+    }
   }
 }
 
@@ -119,6 +136,7 @@ function mapRow(db: Database.Database, row: ClientRow): Client {
     total_balance: money.total_balance,
     paid: money.paid,
     balance: money.balance,
+    invoice_counts: money.invoice_counts,
     created_at: row.created_at,
     updated_at: row.updated_at
   }

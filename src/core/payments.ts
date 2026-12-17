@@ -90,6 +90,15 @@ export function clientBalancePaisa(invoiceDues: readonly number[]): number {
   return Number(sum)
 }
 
+/**
+ * Previous balance for an invoice (PDF / create screen): sum of dues on the
+ * client's other issued invoices. Fully paid invoices (due 0) add nothing.
+ * The current invoice is excluded by the caller.
+ */
+export function invoicePreviousBalancePaisa(otherIssuedDues: readonly number[]): number {
+  return clientBalancePaisa(otherIssuedDues)
+}
+
 export type ClientOpenInvoiceSlice = {
   total: number
   paid: number

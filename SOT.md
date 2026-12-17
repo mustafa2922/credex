@@ -1,6 +1,6 @@
 # credex — Source of Truth (SOT)
 
-Last updated: 2026-12-13 · App version: 0.1.0 · DB schema: 7
+Last updated: 2026-12-17 · App version: 0.1.0 · DB schema: 7
 
 ## 0. How to use this file
 
@@ -80,7 +80,7 @@ Money: integer paisa (rates, totals, payments). Quantity: integer thousandths (m
 
 ## 7. Business rules
 
-**Clients:** name required (1–100), phone optional (≤20; digits, spaces, + - ( )), duplicates allowed. No delete: active/inactive only. Inactive clients are hidden from pickers for new invoices; their history stays. Balance = sum of dues of the client's issued invoices. Open balances: Total balance = sum of totals of open (issued unpaid/partial) invoices; Paid = active payments on those open invoices; Outstanding Balance = Total balance − Paid (= client balance). Fully paid invoices and their payments are excluded. Clients table shows Name, Phone, Total balance, Paid, Outstanding Balance, Status. Ledger PDF (per client): same A4 document as the invoice PDF. Optional business name from Settings leads above the mast. Issued unpaid/partial only; grouped by invoice number and date; line rows with images + active payment rows; running balance; per-invoice subtotals; full-width footer totals (balance/received/due). Statement date is a small top-right line; title is `Ledger`; `credex` is the footer. Balances PDF: all active clients, including zero balances; same A4 style; columns Name, Total balance, Paid, Outstanding Balance; grand total row at the end; ignores search/status filter. Filename `Client balances.pdf`.
+**Clients:** name required (1–100), phone optional (≤20; digits, spaces, + - ( )), duplicates allowed. No delete: active/inactive only. Inactive clients are hidden from pickers for new invoices; their history stays. Balance = sum of dues of the client's issued invoices. Open balances: Total balance = sum of totals of open (issued unpaid/partial) invoices; Paid = active payments on those open invoices; Outstanding Balance = Total balance − Paid (= client balance). Fully paid invoices and their payments are excluded. Clients table shows Name, Total balance, Paid, Outstanding Balance, Invoices (issued total; hover shows Home-style Paid/Partial/Unpaid color tooltip), Status. Phone stays on create/edit and search, not the table. Ledger PDF (per client): same A4 document as the invoice PDF. Optional business name from Settings leads above the mast. Issued unpaid/partial only; grouped by invoice number and date; line rows with images + active payment rows; running balance; per-invoice subtotals; full-width footer totals (balance/received/due). Statement date is a small top-right line; title is `Ledger`; `credex` is the footer. Balances PDF: all active clients, including zero balances; same A4 style; columns Name, Total balance, Paid, Outstanding Balance; grand total row at the end; ignores search/status filter. Filename `Client balances.pdf`.
 
 **Units:** name 1–30, unique case-insensitive. No delete. Inactive units can't be picked for new lines; existing lines keep their `unit_name` snapshot.
 
@@ -98,7 +98,7 @@ Money: integer paisa (rates, totals, payments). Quantity: integer thousandths (m
 - paid = sum of active payments; due = total − paid (never negative); payment status Unpaid / Partial / Paid is derived, never stored. Draft/void invoices report paid/due 0.
 - Client balance = sum of dues over issued invoices (= issued totals − active payments).
 
-**Invoice PDF:** A4 via hidden window `printToPDF` (`src/main/printHtml.ts` + `printPdf.ts`, shared with the ledger). Optional business name from Settings leads above the mast. Client name and phone lead the mast; number is the title; date is a small top-right line (`16 Nov 2026`). Lines (image, name, unit, qty, rate, amount), active payments, then full-width total / paid / due. `credex` is the footer. "Hide rates" omits the rate column.
+**Invoice PDF / create screen:** Previous balance = sum of dues on the client's other issued unpaid/partial invoices (excludes the current invoice when editing/exporting; fully paid/draft/void add nothing; live). Shown above Total on the invoice create/edit screen (`invoices:previousBalance`) and on the invoice PDF totals. **Invoice PDF:** A4 via hidden window `printToPDF` (`src/main/printHtml.ts` + `printPdf.ts`, shared with the ledger). Optional business name from Settings leads above the mast. Client name and phone lead the mast; number is the title; date is a small top-right line (`16 Nov 2026`). Lines (image, name, unit, qty, rate, amount), active payments, then full-width previous balance / total / paid / due. `credex` is the footer. "Hide rates" omits the rate column.
 
 ## 8. IPC / preload API (`window.api`; exact channel names live in `src/preload/index.ts`)
 
@@ -107,7 +107,7 @@ Money: integer paisa (rates, totals, payments). Quantity: integer thousandths (m
 - **window:** theme, minimize, toggle-maximize, close, is-maximized, maximized event (custom title bar)
 - **clients:** list({ search, status }), create, update, setStatus, exportLedgerPdf({ client_id }), exportBalancesPdf()
 - **units:** list({ search, status }), create, update, setStatus
-- **invoices:** save, get, list({ search, status, client_id, payment_status }), issue, reopen, void, deleteDraft, pickImage, saveImage, exportPdf({ hideRates })
+- **invoices:** save, get, list({ search, status, client_id, payment_status }), issue, reopen, void, deleteDraft, pickImage, saveImage, exportPdf({ hideRates }), previousBalance({ client_id, exclude_invoice_id? }) → paisa
 - **payments:** create({ client_id, invoice_id?, amount, method, payment_date, note?, attachment_path? } → { created: [{ invoice_id, invoice_number, amount }] }), preview({ client_id, invoice_id?, amount } → split or error; no writes), list({ invoice_id, client_id, status, search }), void, pickAttachment
 - **dashboard:** `getSummary` → receivable, open invoice count, collected this month, active clients, last-6-months invoiced/collected, issued payment-status counts, recent issued invoices (all money paisa; computed in main)
 - **settings:** get (includes `businessName`), setBusinessName, copyDiagnostics, pickDirectory, inspectDataDir, changeDataDir, changeExportsDir, changeBackupDir, runBackup → `{ path, folderName }`, openPath, showInFolder, openConfig, openLogs
@@ -125,4 +125,4 @@ All inputs are zod-validated in main. The renderer never touches Node directly (
 
 ## 10. Quality
 
-Unit tests (vitest) for everything in `src/core` and pure helpers (path validation, unique filenames). Cover: line totals/rounding, due and status, void restoring due, client balance = issued totals − active payments, open-invoice total/paid/outstanding excluding paid invoices.
+Unit tests (vitest) for everything in `src/core` and pure helpers (path validation, unique filenames). Cover: line totals/rounding, due and status, void restoring due, client balance = issued totals − active payments, open-invoice total/paid/outstanding excluding paid invoices, invoice previous balance = other issued dues (excludes printed invoice; paid dues add 0).

@@ -1,5 +1,13 @@
 export type ClientStatus = 'active' | 'inactive'
 
+export type ClientInvoiceCounts = {
+  /** Issued invoices only (drafts/voids excluded). */
+  total: number
+  paid: number
+  partial: number
+  unpaid: number
+}
+
 export type Client = {
   id: string
   name: string
@@ -11,6 +19,8 @@ export type Client = {
   paid: number
   /** Outstanding due: total_balance − paid. */
   balance: number
+  /** Issued invoice counts by derived payment status. */
+  invoice_counts: ClientInvoiceCounts
   created_at: string
   updated_at: string
 }

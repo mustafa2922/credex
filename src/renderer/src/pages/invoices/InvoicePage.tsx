@@ -496,6 +496,7 @@ export function InvoicePage(): React.JSX.Element {
   const [recordId, setRecordId] = useState<string | undefined>(invoiceId)
   const [clients, setClients] = useState<Client[]>([])
   const [units, setUnits] = useState<Unit[]>([])
+  const [previousBalance, setPreviousBalance] = useState(0)
   const [discardImages, setDiscardImages] = useState<string[]>([])
   const [errors, setErrors] = useState<EditorErrors>(emptyErrors)
   const [loading, setLoading] = useState(true)
@@ -578,6 +579,32 @@ export function InvoicePage(): React.JSX.Element {
   useEffect(() => {
     leavingRef.current = false
   }, [routeKey])
+
+  useEffect(() => {
+    const clientId = editor.clientId
+    if (!clientId || !window.api?.invoices?.previousBalance) {
+      setPreviousBalance(0)
+      return
+    }
+    let cancelled = false
+    const timer = window.setTimeout(() => {
+      void window.api.invoices
+        .previousBalance({
+          client_id: clientId,
+          ...(recordId ? { exclude_invoice_id: recordId } : {})
+        })
+        .then((amount) => {
+          if (!cancelled) setPreviousBalance(amount)
+        })
+        .catch(() => {
+          if (!cancelled) setPreviousBalance(0)
+        })
+    }, 0)
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [editor.clientId, recordId, invoice?.paid, invoice?.due])
 
   const blocker = useBlocker(useCallback(() => dirtyRef.current && !leavingRef.current, []))
 
@@ -1413,8 +1440,14 @@ export function InvoicePage(): React.JSX.Element {
           </div>
         ) : null}
         <div className={styles.footer}>
-          <span className={styles.footerLabel}>Total</span>
-          <MoneyReadout paisa={invoiceTotalPaisaValue(editor.lines)} emphasize />
+          <div className={styles.footerRow}>
+            <span className={styles.footerLabelMuted}>Previous balance</span>
+            <MoneyReadout paisa={editor.clientId ? previousBalance : 0} />
+          </div>
+          <div className={styles.footerRow}>
+            <span className={styles.footerLabel}>Total</span>
+            <MoneyReadout paisa={invoiceTotalPaisaValue(editor.lines)} emphasize />
+          </div>
         </div>
       </section>
 
