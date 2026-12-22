@@ -2,6 +2,7 @@ import { app, shell, BrowserWindow, ipcMain, Menu } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
+import iconWin from '../../resources/icon.ico?asset'
 
 import { openDb, schemaVersion } from './db'
 import { registerFileProtocol, registerFileScheme } from './files/protocol'
@@ -92,7 +93,7 @@ function createWindow(): BrowserWindow {
     show: false,
     autoHideMenuBar: true,
     backgroundColor: windowBackground,
-    ...(process.platform === 'linux' ? { icon } : {}),
+    icon: process.platform === 'win32' ? iconWin : icon,
     ...(process.platform === 'win32' ? { titleBarStyle: 'hidden' as const } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),

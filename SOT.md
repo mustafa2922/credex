@@ -1,6 +1,6 @@
 # credex — Source of Truth (SOT)
 
-Last updated: 2026-12-17 · App version: 0.1.0 · DB schema: 7
+Last updated: 2026-12-22 · App version: 0.1.1 · DB schema: 7
 
 ## 0. How to use this file
 
@@ -54,7 +54,11 @@ src/main/        index.ts, db.ts, migrations.ts, paths.ts, logger.ts, updater.ts
                  (each: service.ts + ipc.ts; clients/units/invoices/payments also schemas.ts)
 src/preload/     index.ts (typed API), index.d.ts
 src/renderer/    pages + shared components
+resources/       icon.png / icon.ico (window icon) and brand/ source pack (ico, png, svg)
+build/           electron-builder icons: icon.ico (Windows), icon.png, icon.icns
 ```
+
+- Windows app/installer/shortcut icon is `build/icon.ico` (from `resources/brand/ico/credex.ico`). `build/icon.png` and `resources/icon.png` are the 512px black app icon (`credex-app-icon-black-512.png`). `resources/icon.ico` is the same Windows icon. The main window sets this icon on every platform, including `npm run dev` (Windows uses `icon.ico`; otherwise the window would keep Electron's default icon). In-app logo art comes from `resources/brand/svg/`.
 
 - Service holds SQL and rules; schemas live in `schemas.ts` (settings: zod inline in `ipc.ts`). New feature = new module folder + migration + preload API + page.
 - Multi-table writes run in ONE transaction. Totals/due are recomputed in main; never trust renderer-supplied numbers.
