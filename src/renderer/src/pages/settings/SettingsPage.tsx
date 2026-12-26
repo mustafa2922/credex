@@ -1,4 +1,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import {
+  BUSINESS_ADDRESS_MAX,
+  BUSINESS_NAME_MAX,
+  businessFieldErrors
+} from '../../../../core/business'
+import { PHONE_MAX } from '../../../../core/phone'
 import type { SettingsSnapshot } from '../../../../shared/settings'
 import { Page } from '@renderer/components/layout/Page'
 import { AlertToast, type AlertAction, type AlertTone } from '@renderer/components/ui/AlertToast'
@@ -48,8 +54,12 @@ export function SettingsPage(): React.JSX.Element {
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
   const [businessName, setBusinessName] = useState('')
+  const [businessAddress, setBusinessAddress] = useState('')
+  const [businessPhone, setBusinessPhone] = useState('')
   const [businessNameError, setBusinessNameError] = useState('')
-  const [savingBusinessName, setSavingBusinessName] = useState(false)
+  const [businessAddressError, setBusinessAddressError] = useState('')
+  const [businessPhoneError, setBusinessPhoneError] = useState('')
+  const [savingBusiness, setSavingBusiness] = useState(false)
   const [alert, setAlert] = useState<AlertState | null>(null)
   const showAlert = useCallback(
     (message: string, title: string, tone: AlertTone, actions?: AlertAction[]): void => {
@@ -67,7 +77,11 @@ export function SettingsPage(): React.JSX.Element {
       const next = await window.api.settings.get()
       setSnap(next)
       setBusinessName(next.businessName)
+      setBusinessAddress(next.businessAddress)
+      setBusinessPhone(next.businessPhone)
       setBusinessNameError('')
+      setBusinessAddressError('')
+      setBusinessPhoneError('')
       setLoadError('')
     } catch (error) {
       setLoadError(error instanceof Error ? error.message : 'Could not load settings')
@@ -83,25 +97,40 @@ export function SettingsPage(): React.JSX.Element {
 
   useEffect(() => window.api?.onUpdateStatus(setStatus), [])
 
-  async function saveBusinessName(event: FormEvent): Promise<void> {
+  async function saveBusiness(event: FormEvent): Promise<void> {
     event.preventDefault()
     if (!window.api?.settings) return
-    const trimmed = businessName.trim()
-    if (trimmed.length > 100) {
-      setBusinessNameError('Business name must be at most 100 characters')
-      return
-    }
-    setBusinessNameError('')
-    setSavingBusinessName(true)
+    const trimmedName = businessName.trim()
+    const trimmedAddress = businessAddress.trim()
+    const trimmedPhone = businessPhone.trim()
+    const errors = businessFieldErrors({
+      businessName: trimmedName,
+      businessAddress: trimmedAddress,
+      businessPhone: trimmedPhone
+    })
+    setBusinessNameError(errors.businessName ?? '')
+    setBusinessAddressError(errors.businessAddress ?? '')
+    setBusinessPhoneError(errors.businessPhone ?? '')
+    if (errors.businessName || errors.businessAddress || errors.businessPhone) return
+    setSavingBusiness(true)
     try {
-      const next = await window.api.settings.setBusinessName({ businessName: trimmed })
+      const next = await window.api.settings.setBusiness({
+        businessName: trimmedName,
+        businessAddress: trimmedAddress,
+        businessPhone: trimmedPhone
+      })
       setSnap(next)
       setBusinessName(next.businessName)
-      showAlert('Business name saved.', 'Success', 'success')
+      setBusinessAddress(next.businessAddress)
+      setBusinessPhone(next.businessPhone)
+      showAlert('Business details saved.', 'Success', 'success')
     } catch (error) {
-      setBusinessNameError(error instanceof Error ? error.message : 'Could not save business name')
+      const message = error instanceof Error ? error.message : 'Could not save business details'
+      if (message.toLowerCase().includes('address')) setBusinessAddressError(message)
+      else if (message.toLowerCase().includes('phone')) setBusinessPhoneError(message)
+      else setBusinessNameError(message)
     } finally {
-      setSavingBusinessName(false)
+      setSavingBusiness(false)
     }
   }
 
@@ -255,7 +284,10 @@ export function SettingsPage(): React.JSX.Element {
   }
 
   const folders = snap?.folders
-  const businessNameDirty = businessName.trim() !== (snap?.businessName ?? '')
+  const businessDirty =
+    businessName.trim() !== (snap?.businessName ?? '') ||
+    businessAddress.trim() !== (snap?.businessAddress ?? '') ||
+    businessPhone.trim() !== (snap?.businessPhone ?? '')
 
   return (
     <Page fullWidth hideDescription>
@@ -271,8 +303,10 @@ export function SettingsPage(): React.JSX.Element {
           <h3 id="business-heading" className={styles.heading}>
             Business
           </h3>
-          <p className={styles.hint}>Shown at the top of exported invoice and ledger PDFs.</p>
-          <form className={styles.businessForm} onSubmit={(event) => void saveBusinessName(event)}>
+          <p className={styles.hint}>
+            Invoice, ledger, and balances PDFs show the business name, address, and phone.
+          </p>
+          <form className={styles.businessForm} onSubmit={(event) => void saveBusiness(event)}>
             <label className={styles.field}>
               <span className={styles.label}>Business name</span>
               <input
@@ -283,18 +317,53 @@ export function SettingsPage(): React.JSX.Element {
                   if (businessNameError) setBusinessNameError('')
                 }}
                 placeholder="Optional"
-                maxLength={100}
-                disabled={savingBusinessName || !!loadError}
+                maxLength={BUSINESS_NAME_MAX}
+                disabled={savingBusiness || !!loadError}
               />
               {businessNameError ? (
                 <span className={styles.fieldError}>{businessNameError}</span>
+              ) : null}
+            </label>
+            <label className={styles.field}>
+              <span className={styles.label}>Address</span>
+              <textarea
+                className={businessAddressError ? styles.textareaInvalid : styles.textarea}
+                value={businessAddress}
+                onChange={(event) => {
+                  setBusinessAddress(event.target.value)
+                  if (businessAddressError) setBusinessAddressError('')
+                }}
+                placeholder="Optional"
+                maxLength={BUSINESS_ADDRESS_MAX}
+                rows={3}
+                disabled={savingBusiness || !!loadError}
+              />
+              {businessAddressError ? (
+                <span className={styles.fieldError}>{businessAddressError}</span>
+              ) : null}
+            </label>
+            <label className={styles.field}>
+              <span className={styles.label}>Phone no</span>
+              <input
+                className={businessPhoneError ? styles.inputInvalid : styles.input}
+                value={businessPhone}
+                onChange={(event) => {
+                  setBusinessPhone(event.target.value)
+                  if (businessPhoneError) setBusinessPhoneError('')
+                }}
+                placeholder="Optional"
+                maxLength={PHONE_MAX}
+                disabled={savingBusiness || !!loadError}
+              />
+              {businessPhoneError ? (
+                <span className={styles.fieldError}>{businessPhoneError}</span>
               ) : null}
             </label>
             <div className={styles.businessActions}>
               <Button
                 type="submit"
                 variant="primary"
-                disabled={savingBusinessName || !businessNameDirty || !!loadError}
+                disabled={savingBusiness || !businessDirty || !!loadError}
               >
                 Save
               </Button>

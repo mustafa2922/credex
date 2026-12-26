@@ -1,6 +1,6 @@
 # credex — Source of Truth (SOT)
 
-Last updated: 2026-12-22 · App version: 0.1.1 · DB schema: 7
+Last updated: 2026-12-26 · App version: 0.1.2 · DB schema: 8
 
 ## 0. How to use this file
 
@@ -20,7 +20,7 @@ Not built (do not add unless asked): cloud backup/sync, registration/licensing, 
 - Windows only. Dev machine needs Node LTS and VS Build Tools (C++) for the native module.
 - Main scripts: `npm run dev`, `npm run typecheck`, `npm test`, `npm run build:win` (also `format`, `lint`, `build`, `build:unpack`). Dev seed (outside app modules): `npm run seed:ledger` → client `Papa Garments (Seed)`, 120 issued invoices × 16 lines + images/payments via real services; refuse if that client already exists.
 - Identity (frozen forever): productName `credex`, appId `com.credex.app`.
-- Before finishing any task: run typecheck, test, build:win and report problems.
+- Before finishing any task: run typecheck and test, and report problems. Do not rebuild unless the task is a release.
 
 ## 3. Release pipeline (do not touch appId, electron-builder.yml publish block, workflow, or updater logic unless the task is about them)
 
@@ -40,16 +40,16 @@ Not built (do not add unless asked): cloud backup/sync, registration/licensing, 
 - **backupDir** (default `<Downloads>\credex\backups`): must not be inside dataDir; warn/confirm if on the same drive as dataDir. Settings **Run backup**: new dated folder `YYYY-MM-DD_HHmmss` under backupDir (` (2)`… on collision); SQLite online backup of `ledger.db` + copy of `files/` (plus empty `logs/`/`premigration/` so the snapshot is a valid dataDir); `integrity_check`; delete partial folder on failure. Manual only (no schedule).
 - Startup safety: if config exists but dataDir or `ledger.db` is missing/unreadable, show a blocking screen (Retry / Choose folder / Quit). NEVER create an empty DB in that case. Fresh install (no config): use defaults and write absolute paths to config.
 - Change data folder: reject UNC paths, nesting inside/around current dataDir; confirm on OneDrive/Dropbox/Google Drive/iCloud paths; target must be empty (copy) or a valid existing data folder (schema ≤ app's). Copy flow: WAL checkpoint → close DB → copy folder → open copy, `integrity_check`, compare row counts (clients, units, invoices, payments) → write config → relaunch. Any failure: remove partial copy, keep old config, relaunch. Never delete the old folder.
-- Settings page shows business name (stored in `app_meta`; optional, ≤100; shown atop exported PDFs), all three folders (path, status chip OK/Missing/Not writable/Not set, free space, Open/Change; Backups also has Run backup), app info (version, schema, DB file/size, config file, logs), Open config/logs, Copy diagnostics, update check, and theme toggle (dark/light; theme is localStorage + `window:theme`, not settings IPC).
+- Settings page shows business name (stored in `app_meta`; optional, ≤100; shown atop exported PDFs), business address (optional, ≤200) and phone (optional, ≤20; digits, spaces, + - ( ); shown on invoice, ledger, and balances PDFs), all three folders (path, status chip OK/Missing/Not writable/Not set, free space, Open/Change; Backups also has Run backup), app info (version, schema, DB file/size, config file, logs), Open config/logs, Copy diagnostics, update check, and theme toggle (dark/light; theme is localStorage + `window:theme`, not settings IPC).
 
 ## 5. Architecture and code conventions
 
 Flow: Renderer → preload (typed `window.api`) → main IPC (zod-validated) → service → SQLite.
 
 ```
-src/core/        pure TS (money, due/paid/status, folder helpers) + vitest; no Electron imports
+src/core/        pure TS (money, due/paid/status, phone, business fields, folder helpers) + vitest; no Electron imports
 src/shared/      shared types/helpers used by main + preload + renderer
-src/main/        index.ts, db.ts, migrations.ts, paths.ts, logger.ts, updater.ts, printHtml.ts, printPdf.ts, files/
+src/main/        index.ts, db.ts, migrations.ts, paths.ts, logger.ts, updater.ts, printHtml.ts, printPdf.ts, phoneSchema.ts, files/
   modules/       clients/ units/ invoices/ payments/ dashboard/ settings/
                  (each: service.ts + ipc.ts; clients/units/invoices/payments also schemas.ts)
 src/preload/     index.ts (typed API), index.d.ts
@@ -79,12 +79,13 @@ Migrations: forward-only, numbered, appended in `migrations.ts`, applied at star
 | 5   | `payments(id, invoice_id FK, amount > 0, method cash\|cheque\|online, payment_date, reference, note, attachment_path, status active\|void, void_reason, voided_at, …)`                      |
 | 6   | Drop `payments.reference`                                                                                                                                                                   |
 | 7   | Seed `business_name` in `app_meta` (empty default; Settings editable)                                                                                                                       |
+| 8   | Seed `business_address` and `business_phone` in `app_meta` (empty default; Settings editable; invoice, ledger, and balances PDFs show them)                                                 |
 
 Money: integer paisa (rates, totals, payments). Quantity: integer thousandths (max 3 decimals). Line total = round-half-up(rate × quantity / 1000) using integer/BigInt math. Invoice total = sum of line totals.
 
 ## 7. Business rules
 
-**Clients:** name required (1–100), phone optional (≤20; digits, spaces, + - ( )), duplicates allowed. No delete: active/inactive only. Inactive clients are hidden from pickers for new invoices; their history stays. Balance = sum of dues of the client's issued invoices. Open balances: Total balance = sum of totals of open (issued unpaid/partial) invoices; Paid = active payments on those open invoices; Outstanding Balance = Total balance − Paid (= client balance). Fully paid invoices and their payments are excluded. Clients table shows Name, Total balance, Paid, Outstanding Balance, Invoices (issued total; hover shows Home-style Paid/Partial/Unpaid color tooltip), Status. Phone stays on create/edit and search, not the table. Ledger PDF (per client): same A4 document as the invoice PDF. Optional business name from Settings leads above the mast. Issued unpaid/partial only; grouped by invoice number and date; line rows with images + active payment rows; running balance; per-invoice subtotals; full-width footer totals (balance/received/due). Statement date is a small top-right line; title is `Ledger`; `credex` is the footer. Balances PDF: all active clients, including zero balances; same A4 style; columns Name, Total balance, Paid, Outstanding Balance; grand total row at the end; ignores search/status filter. Filename `Client balances.pdf`.
+**Clients:** name required (1–100), phone optional (≤20; digits, spaces, + - ( )), duplicates allowed. No delete: active/inactive only. Inactive clients are hidden from pickers for new invoices; their history stays. Balance = sum of dues of the client's issued invoices. Open balances: Total balance = sum of totals of open (issued unpaid/partial) invoices; Paid = active payments on those open invoices; Outstanding Balance = Total balance − Paid (= client balance). Fully paid invoices and their payments are excluded. Clients table shows Name, Total balance, Paid, Outstanding Balance, Invoices (issued total; hover shows Home-style Paid/Partial/Unpaid color tooltip), Status. Paid is green; Outstanding Balance is red while unpaid and green when zero. Phone stays on create/edit and search, not the table. Ledger PDF (per client): same A4 document as the invoice PDF. Header matches the invoice: optional business name, address, and phone on the left; `LEDGER` and the statement date on the right. Client details use the same name-and-phone block as the invoice, labeled `Client:`, with Statement Date and Balance Due on the right. Issued unpaid/partial only; grouped by invoice number and date; line rows with images + active payment rows; Received, then Balance as the last column; per-invoice subtotals; right-side footer like the invoice: Total balance, Total received, then Total due on a black bar. Amount in words is Total due, same style as the invoice. From page 2, a single-line running header shows the business name on the left and `{client} · LEDGER · {statement date}` on the right. Page footer matches the invoice: a top rule the same width as the header, then `Powered by credex` and `{client} · Page X of Y`. Balances PDF: all active clients, including zero balances; same A4 style. Header matches the invoice and ledger: optional business name, address, and phone on the left; `BALANCES` and the statement date on the right. Columns Name, Total balance, Paid, Outstanding Balance; grand total row at the end; right-side footer like the invoice: Total balance, Received, then Outstanding on a black bar; amount in words is Outstanding Balance, same style as the invoice; ignores search/status filter. From page 2, a single-line running header shows the business name on the left and `BALANCES · {statement date}` on the right. Page footer matches the invoice, with `Client balances · Page X of Y`. Filename `Client balances.pdf`.
 
 **Units:** name 1–30, unique case-insensitive. No delete. Inactive units can't be picked for new lines; existing lines keep their `unit_name` snapshot.
 
@@ -102,7 +103,7 @@ Money: integer paisa (rates, totals, payments). Quantity: integer thousandths (m
 - paid = sum of active payments; due = total − paid (never negative); payment status Unpaid / Partial / Paid is derived, never stored. Draft/void invoices report paid/due 0.
 - Client balance = sum of dues over issued invoices (= issued totals − active payments).
 
-**Invoice PDF / create screen:** Previous balance = sum of dues on the client's other issued unpaid/partial invoices (excludes the current invoice when editing/exporting; fully paid/draft/void add nothing; live). Shown above Total on the invoice create/edit screen (`invoices:previousBalance`) and on the invoice PDF totals. **Invoice PDF:** A4 via hidden window `printToPDF` (`src/main/printHtml.ts` + `printPdf.ts`, shared with the ledger). Optional business name from Settings leads above the mast. Client name and phone lead the mast; number is the title; date is a small top-right line (`16 Nov 2026`). Lines (image, name, unit, qty, rate, amount), active payments, then full-width previous balance / total / paid / due. `credex` is the footer. "Hide rates" omits the rate column.
+**Invoice PDF / create screen:** Previous balance = sum of dues on the client's other issued unpaid/partial invoices (excludes the current invoice when editing/exporting; fully paid/draft/void add nothing; live). This invoice = this invoice's total. Statement total = previous balance + this invoice. Create/edit footer (`invoices:previousBalance`): Previous balance, then This invoice (same muted style), then Total (combined). **Invoice PDF:** A4 via hidden window `printToPDF` (`src/main/printHtml.ts` + `printPdf.ts`, shared with the ledger). Header: optional business name, address, and phone on the left; `INVOICE` and number on the right. Bill To client name and phone; invoice no., date (`25 Dec 2026`), and balance due. Lines: #, item with image, qty + unit, rate, amount (rate and amount shown with `Rs`), then a table Total row summing line amounts. The Total row has no fill. Right-side totals: Previous balance, This invoice, Received against this invoice (omitted when paid is zero), Total (previous balance + this invoice − paid). Amount in words is that Total, italic, without a leading `Rupees`, with the paisa words faint. PDF due = previous balance + this invoice's remaining due. From page 2, a single-line running header shows the business name on the left and `{client} · {invoice number} · {invoice date}` on the right. Footer, shared with the ledger and balances PDFs: a top rule the same width as the header, then `Powered by credex` and `INV-0001 · Page X of Y`. "Hide rates" omits the rate column.
 
 ## 8. IPC / preload API (`window.api`; exact channel names live in `src/preload/index.ts`)
 
@@ -114,7 +115,7 @@ Money: integer paisa (rates, totals, payments). Quantity: integer thousandths (m
 - **invoices:** save, get, list({ search, status, client_id, payment_status }), issue, reopen, void, deleteDraft, pickImage, saveImage, exportPdf({ hideRates }), previousBalance({ client_id, exclude_invoice_id? }) → paisa
 - **payments:** create({ client_id, invoice_id?, amount, method, payment_date, note?, attachment_path? } → { created: [{ invoice_id, invoice_number, amount }] }), preview({ client_id, invoice_id?, amount } → split or error; no writes), list({ invoice_id, client_id, status, search }), void, pickAttachment
 - **dashboard:** `getSummary` → receivable, open invoice count, collected this month, active clients, last-6-months invoiced/collected, issued payment-status counts, recent issued invoices (all money paisa; computed in main)
-- **settings:** get (includes `businessName`), setBusinessName, copyDiagnostics, pickDirectory, inspectDataDir, changeDataDir, changeExportsDir, changeBackupDir, runBackup → `{ path, folderName }`, openPath, showInFolder, openConfig, openLogs
+- **settings:** get (includes `businessName`, `businessAddress`, `businessPhone`), setBusiness({ businessName, businessAddress, businessPhone }), copyDiagnostics, pickDirectory, inspectDataDir, changeDataDir, changeExportsDir, changeBackupDir, runBackup → `{ path, folderName }`, openPath, showInFolder, openConfig, openLogs
 
 All inputs are zod-validated in main. The renderer never touches Node directly (contextIsolation on, nodeIntegration off, restricted CSP).
 
@@ -123,10 +124,11 @@ All inputs are zod-validated in main. The renderer never touches Node directly (
 - Reuse existing components, tables, selects, modals, badges and styling. Do not add UI libraries or a second styling/routing system.
 - Sidebar: Home, Clients, Units, Invoices, Payments, Settings. Home is a scrollable overview (KPIs, charts, recent invoices) via `dashboard:getSummary`.
 - List pages: search, status filter, primary "Add" button, table with row actions, empty and no-results states, refresh after every mutation; client-side pagination (20 rows) with Showing X–Y of Z and page controls.
-- Forms: modal or page with inline validation messages; money shown as rupees with thousands separators and 2 decimals, entered in rupees. UI amounts use shared `Money` (prominent whole, muted decimals); plain `formatRupees` only for strings (toasts, select labels, errors, PDFs).
+- Forms: modal or page with inline validation messages; money shown as rupees with thousands separators and 2 decimals, entered in rupees. UI amounts use shared `Money` (prominent whole, muted decimals); hover shows the amount in English words with lakh/crore grouping (`formatRupeesInWords`) only while the pointer is over that amount. Same words tooltip on amount/rate inputs. Plain `formatRupees` only for strings (toasts, select labels, errors, PDFs).
 - Destructive or irreversible actions (issue, reopen, void, delete draft) ask for confirmation; void asks for a reason. Warn on leaving a dirty draft.
+- Issued and void invoice pages show four dashboard-style cards: `{invoice number} - Total`, Paid, Due, and Payment status. Each card has an icon; Paid is green, Due is red while unpaid and green when zero. The status card uses the full status color as its background.
 - Renderer totals are previews only; the saved numbers come from main.
 
 ## 10. Quality
 
-Unit tests (vitest) for everything in `src/core` and pure helpers (path validation, unique filenames). Cover: line totals/rounding, due and status, void restoring due, client balance = issued totals − active payments, open-invoice total/paid/outstanding excluding paid invoices, invoice previous balance = other issued dues (excludes printed invoice; paid dues add 0).
+Unit tests (vitest) for everything in `src/core` and pure helpers (path validation, unique filenames). Cover: line totals/rounding, due and status, void restoring due, client balance = issued totals − active payments, open-invoice total/paid/outstanding excluding paid invoices, invoice previous balance = other issued dues (excludes printed invoice; paid dues add 0), invoice statement total = previous balance + this invoice, amount-in-words with lakh/crore grouping, invoice PDF amount-in-words line, phone rules, business field errors.

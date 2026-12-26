@@ -1,4 +1,5 @@
 import { formatPaisaParts, formatRupees } from '../../../../core/money'
+import { AmountHover } from './AmountHover'
 import styles from './Money.module.css'
 
 type MoneyProps = {
@@ -11,6 +12,7 @@ type MoneyProps = {
 
 /**
  * Display money with a prominent whole part and a muted decimal part.
+ * Hover shows the amount in lakh/crore words.
  * Use everywhere amounts are shown in the UI (tables, KPIs, summaries).
  * Keep plain `formatRupees` for strings (toasts, select labels, errors).
  */
@@ -20,16 +22,20 @@ export function Money({ paisa, currency = true, className }: MoneyProps): React.
   }
 
   const { sign, whole, fraction } = formatPaisaParts(paisa)
-  const rootClass = [styles.root, className].filter(Boolean).join(' ')
 
   return (
-    <span className={rootClass} aria-label={formatRupees(paisa)}>
-      {currency ? <span className={styles.currency}>Rs </span> : null}
-      <span className={styles.whole}>
-        {sign}
-        {whole}
+    <AmountHover paisa={paisa}>
+      <span
+        className={[styles.root, className].filter(Boolean).join(' ')}
+        aria-label={formatRupees(paisa)}
+      >
+        {currency ? <span className={styles.currency}>Rs </span> : null}
+        <span className={styles.whole}>
+          {sign}
+          {whole}
+        </span>
+        <span className={styles.fraction}>.{fraction}</span>
       </span>
-      <span className={styles.fraction}>.{fraction}</span>
-    </span>
+    </AmountHover>
   )
 }

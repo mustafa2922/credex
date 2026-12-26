@@ -5,11 +5,14 @@ import {
   formatPaisaParts,
   formatQuantityThousandths,
   formatRatePaisa,
+  formatInvoiceAmountInWords,
   formatRupees,
+  formatRupeesInWords,
   invoiceTotalPaisa,
   lineTotalPaisa,
   parseQuantityThousandths,
-  parseRatePaisa
+  parseRatePaisa,
+  parseRatePaisaOrNull
 } from './money'
 
 describe('parseRatePaisa', () => {
@@ -29,6 +32,12 @@ describe('parseRatePaisa', () => {
     expect(() => parseRatePaisa('-1')).toThrow(/2 decimal/)
     expect(() => parseRatePaisa('')).toThrow(/2 decimal/)
     expect(() => parseRatePaisa('10.')).toThrow(/2 decimal/)
+  })
+
+  test('returns null for blank or invalid rupee text', () => {
+    expect(parseRatePaisaOrNull('')).toBeNull()
+    expect(parseRatePaisaOrNull('10.')).toBeNull()
+    expect(parseRatePaisaOrNull('1,000.50')).toBe(100050)
   })
 })
 
@@ -116,6 +125,45 @@ describe('formatting', () => {
     expect(formatRupees(10000000)).toBe('Rs 1,00,000.00')
     expect(formatPaisaParts(123456)).toEqual({ sign: '', whole: '1,234', fraction: '56' })
     expect(formatPaisaParts(-1050)).toEqual({ sign: '-', whole: '10', fraction: '50' })
+  })
+
+  test('formats amounts in words with lakh and crore grouping', () => {
+    expect(formatRupeesInWords(0)).toBe('Zero rupees')
+    expect(formatRupeesInWords(1)).toBe('One paisa')
+    expect(formatRupeesInWords(50)).toBe('Fifty paisa')
+    expect(formatRupeesInWords(100)).toBe('One rupee')
+    expect(formatRupeesInWords(150)).toBe('One rupee and fifty paisa')
+    expect(formatRupeesInWords(2150)).toBe('Twenty-one rupees and fifty paisa')
+    expect(formatRupeesInWords(10000)).toBe('One hundred rupees')
+    expect(formatRupeesInWords(100000)).toBe('One thousand rupees')
+    expect(formatRupeesInWords(568750)).toBe(
+      'Five thousand six hundred eighty-seven rupees and fifty paisa'
+    )
+    expect(formatRupeesInWords(10000000)).toBe('One lakh rupees')
+    expect(formatRupeesInWords(43209600)).toBe('Four lakh thirty-two thousand ninety-six rupees')
+    expect(formatRupeesInWords(1000000000)).toBe('One crore rupees')
+    expect(formatRupeesInWords(100000000000)).toBe('One arab rupees')
+    expect(formatRupeesInWords(-1050)).toBe('Minus ten rupees and fifty paisa')
+  })
+
+  test('formats invoice amount-in-words lines', () => {
+    expect(formatInvoiceAmountInWords(0)).toEqual({ lead: 'Zero', paisa: null, tail: 'only' })
+    expect(formatInvoiceAmountInWords(50)).toEqual({
+      lead: '',
+      paisa: 'fifty paisa',
+      tail: 'only'
+    })
+    expect(formatInvoiceAmountInWords(100)).toEqual({ lead: 'One', paisa: null, tail: 'only' })
+    expect(formatInvoiceAmountInWords(150)).toEqual({
+      lead: 'One',
+      paisa: 'and fifty paisa',
+      tail: 'only'
+    })
+    expect(formatInvoiceAmountInWords(2475658764)).toEqual({
+      lead: 'Two crore forty-seven lakh fifty-six thousand five hundred eighty-seven',
+      paisa: 'and sixty-four paisa',
+      tail: 'only'
+    })
   })
 
   test('formats quantity and rate inputs without grouping', () => {

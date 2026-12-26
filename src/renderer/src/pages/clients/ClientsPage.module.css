@@ -119,6 +119,14 @@
   white-space: nowrap;
 }
 
+.table td.amountPaid {
+  color: #6fbf88;
+}
+
+.table td.amountDue {
+  color: #e8a0a0;
+}
+
 .rowInactive td {
   color: var(--color-text-faint);
 }

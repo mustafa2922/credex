@@ -10,7 +10,8 @@ export async function saveHtmlPdf(
   html: string,
   dir: string,
   desiredBasename: string,
-  tempPrefix: string
+  tempPrefix: string,
+  options?: { footerTemplate?: string }
 ): Promise<ExportInvoicePdfResult> {
   const htmlPath = join(tempDir(), `${tempPrefix}-${randomUUID()}.html`)
   const win = new BrowserWindow({
@@ -33,7 +34,10 @@ export async function saveHtmlPdf(
     const pdf = await win.webContents.printToPDF({
       pageSize: 'A4',
       printBackground: true,
-      preferCSSPageSize: true
+      preferCSSPageSize: true,
+      displayHeaderFooter: Boolean(options?.footerTemplate),
+      headerTemplate: options?.footerTemplate ? '<div></div>' : undefined,
+      footerTemplate: options?.footerTemplate
     })
     const filePath = uniqueFilePath(dir, desiredBasename, existsSync)
     try {

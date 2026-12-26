@@ -7,8 +7,10 @@ import {
   invoiceTotalPaisa,
   lineTotalPaisa,
   parseQuantityThousandths,
-  parseRatePaisa
+  parseRatePaisa,
+  parseRatePaisaOrNull
 } from '../../../../core/money'
+import { invoiceStatementTotalPaisa } from '../../../../core/payments'
 import type { Client } from '../../../../shared/clients'
 import {
   INVOICE_IMAGE_NAME,
@@ -36,6 +38,7 @@ import { Page } from '@renderer/components/layout/Page'
 import { AlertToast, type AlertAction, type AlertTone } from '@renderer/components/ui/AlertToast'
 import { Button } from '@renderer/components/ui/Button'
 import { ImageViewer } from '@renderer/components/ui/ImageViewer'
+import { AmountHover } from '@renderer/components/ui/AmountHover'
 import { Money } from '@renderer/components/ui/Money'
 import { Modal } from '@renderer/components/ui/Modal'
 import { SearchableSelect } from '@renderer/components/ui/SearchableSelect'
@@ -187,10 +190,16 @@ function statusClass(status: InvoiceStatus): string {
   return styles.badgeDraft
 }
 
-function invoicePaymentStatusClass(status: PaymentStatus): string {
-  if (status === 'paid') return styles.badgePaid
-  if (status === 'partial') return styles.badgePartial
-  return styles.badgeUnpaid
+function invoicePaymentStatusCardClass(status: PaymentStatus): string {
+  if (status === 'paid') return styles.paymentSummaryPaid
+  if (status === 'partial') return styles.paymentSummaryPartial
+  return styles.paymentSummaryUnpaid
+}
+
+function invoicePaymentStatusIcon(status: PaymentStatus): 'check' | 'payments' | 'pause' {
+  if (status === 'paid') return 'check'
+  if (status === 'partial') return 'payments'
+  return 'pause'
 }
 
 function paymentRecordStatusLabel(status: PaymentRecordStatus): string {
@@ -583,26 +592,22 @@ export function InvoicePage(): React.JSX.Element {
   useEffect(() => {
     const clientId = editor.clientId
     if (!clientId || !window.api?.invoices?.previousBalance) {
-      setPreviousBalance(0)
       return
     }
     let cancelled = false
-    const timer = window.setTimeout(() => {
-      void window.api.invoices
-        .previousBalance({
-          client_id: clientId,
-          ...(recordId ? { exclude_invoice_id: recordId } : {})
-        })
-        .then((amount) => {
-          if (!cancelled) setPreviousBalance(amount)
-        })
-        .catch(() => {
-          if (!cancelled) setPreviousBalance(0)
-        })
-    }, 0)
+    void window.api.invoices
+      .previousBalance({
+        client_id: clientId,
+        ...(recordId ? { exclude_invoice_id: recordId } : {})
+      })
+      .then((amount) => {
+        if (!cancelled) setPreviousBalance(amount)
+      })
+      .catch(() => {
+        if (!cancelled) setPreviousBalance(0)
+      })
     return () => {
       cancelled = true
-      window.clearTimeout(timer)
     }
   }, [editor.clientId, recordId, invoice?.paid, invoice?.due])
 
@@ -1082,6 +1087,13 @@ export function InvoicePage(): React.JSX.Element {
     )
   }
 
+  const currentChargesPaisa = invoiceTotalPaisaValue(editor.lines)
+  const previousBalancePaisa = editor.clientId ? previousBalance : 0
+  const statementTotalPaisa =
+    currentChargesPaisa == null
+      ? null
+      : invoiceStatementTotalPaisa(previousBalancePaisa, currentChargesPaisa)
+
   return (
     <Page fullWidth hideDescription>
       <div className={styles.pageIntro}>
@@ -1392,20 +1404,22 @@ export function InvoicePage(): React.JSX.Element {
                       />
                     </td>
                     <td className={styles.num}>
-                      <input
-                        className={lineError?.rate ? styles.inputInvalid : styles.input}
-                        value={line.rate}
-                        disabled={locked}
-                        inputMode="decimal"
-                        placeholder={
-                          line.unitId && line.unitName ? `Price per ${line.unitName}` : undefined
-                        }
-                        aria-label={
-                          line.unitId && line.unitName ? `Price per ${line.unitName}` : 'Price'
-                        }
-                        onChange={(event) => updateLine(line.key, { rate: event.target.value })}
-                        onBlur={(event) => commitRate(line.key, event.target.value)}
-                      />
+                      <AmountHover paisa={parseRatePaisaOrNull(line.rate)} block>
+                        <input
+                          className={lineError?.rate ? styles.inputInvalid : styles.input}
+                          value={line.rate}
+                          disabled={locked}
+                          inputMode="decimal"
+                          placeholder={
+                            line.unitId && line.unitName ? `Price per ${line.unitName}` : undefined
+                          }
+                          aria-label={
+                            line.unitId && line.unitName ? `Price per ${line.unitName}` : 'Price'
+                          }
+                          onChange={(event) => updateLine(line.key, { rate: event.target.value })}
+                          onBlur={(event) => commitRate(line.key, event.target.value)}
+                        />
+                      </AmountHover>
                     </td>
                     <td className={`${styles.num} ${styles.totalCol}`}>
                       <MoneyReadout paisa={lineTotalPaisaValue(line)} />
@@ -1442,38 +1456,76 @@ export function InvoicePage(): React.JSX.Element {
         <div className={styles.footer}>
           <div className={styles.footerRow}>
             <span className={styles.footerLabelMuted}>Previous balance</span>
-            <MoneyReadout paisa={editor.clientId ? previousBalance : 0} />
+            <MoneyReadout paisa={previousBalancePaisa} />
+          </div>
+          <div className={styles.footerRow}>
+            <span className={styles.footerLabelMuted}>This invoice</span>
+            <MoneyReadout paisa={currentChargesPaisa} />
           </div>
           <div className={styles.footerRow}>
             <span className={styles.footerLabel}>Total</span>
-            <MoneyReadout paisa={invoiceTotalPaisaValue(editor.lines)} emphasize />
+            <MoneyReadout paisa={statementTotalPaisa} emphasize />
           </div>
         </div>
       </section>
 
       {invoice && invoice.status !== 'draft' ? (
-        <div className={styles.paymentSummaryCard}>
-          <div className={styles.paymentSummaryGrid}>
-            <div className={styles.paymentSummaryField}>
-              <span className={styles.label}>Total</span>
-              <MoneyReadout paisa={invoice.total} />
-            </div>
-            <div className={styles.paymentSummaryField}>
-              <span className={styles.label}>Paid</span>
-              <MoneyReadout paisa={invoice.paid} />
-            </div>
-            <div className={styles.paymentSummaryField}>
-              <span className={styles.label}>Due</span>
-              <MoneyReadout paisa={invoice.due} />
-            </div>
-            <div className={styles.paymentSummaryBadge}>
-              <span className={styles.label}>Payment status</span>
-              <span className={invoicePaymentStatusClass(invoice.payment_status)}>
-                {paymentStatusLabel(invoice.payment_status)}
+        <section className={styles.paymentSummaryGrid} aria-label="Invoice payment summary">
+          <article className={styles.paymentSummaryCard}>
+            <div className={styles.paymentSummaryTop}>
+              <p className={styles.paymentSummaryLabel}>{invoice.number ?? 'Invoice'} - Total</p>
+              <span className={styles.paymentSummaryIcon} aria-hidden>
+                <Icon name="invoices" width={16} height={16} />
               </span>
             </div>
-          </div>
-        </div>
+            <p className={styles.paymentSummaryValue}>
+              <Money paisa={invoice.total} />
+            </p>
+          </article>
+          <article className={styles.paymentSummaryCard}>
+            <div className={styles.paymentSummaryTop}>
+              <p className={styles.paymentSummaryLabel}>Paid</p>
+              <span className={styles.paymentSummaryIcon} aria-hidden>
+                <Icon name="check" width={16} height={16} />
+              </span>
+            </div>
+            <p className={`${styles.paymentSummaryValue} ${styles.paymentSummaryValuePositive}`}>
+              <Money paisa={invoice.paid} />
+            </p>
+          </article>
+          <article className={styles.paymentSummaryCard}>
+            <div className={styles.paymentSummaryTop}>
+              <p className={styles.paymentSummaryLabel}>Due</p>
+              <span className={styles.paymentSummaryIcon} aria-hidden>
+                <Icon name="payments" width={16} height={16} />
+              </span>
+            </div>
+            <p
+              className={`${styles.paymentSummaryValue} ${
+                invoice.due > 0 ? styles.paymentSummaryValueDue : styles.paymentSummaryValuePositive
+              }`}
+            >
+              <Money paisa={invoice.due} />
+            </p>
+          </article>
+          <article
+            className={`${styles.paymentSummaryCard} ${invoicePaymentStatusCardClass(invoice.payment_status)}`}
+          >
+            <div className={styles.paymentSummaryTop}>
+              <p className={styles.paymentSummaryLabel}>Payment status</p>
+              <span className={styles.paymentSummaryIcon} aria-hidden>
+                <Icon
+                  name={invoicePaymentStatusIcon(invoice.payment_status)}
+                  width={16}
+                  height={16}
+                />
+              </span>
+            </div>
+            <p className={styles.paymentSummaryValue}>
+              {paymentStatusLabel(invoice.payment_status)}
+            </p>
+          </article>
+        </section>
       ) : null}
 
       {invoice && invoice.status !== 'draft' ? (

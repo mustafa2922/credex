@@ -2,6 +2,7 @@ import { app, dialog, shell, type BrowserWindow } from 'electron'
 import Database from 'better-sqlite3'
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'fs'
 import { join, resolve } from 'path'
+import { businessFieldErrors } from '../../../core/business'
 import {
   backupFolderBasename,
   isSyncFolderPath,
@@ -14,7 +15,7 @@ import type {
   ChangeDataDirInput,
   ChangeFolderInput,
   RunBackupResult,
-  SetBusinessNameInput,
+  SetBusinessInput,
   SettingsSnapshot
 } from '../../../shared/settings'
 import { latestMigrationVersion, schemaVersion } from '../../db'
@@ -44,29 +45,50 @@ type CountRow = { c: number }
 type MetaRow = { value: string }
 
 const BUSINESS_NAME_KEY = 'business_name'
-const BUSINESS_NAME_MAX = 100
+const BUSINESS_ADDRESS_KEY = 'business_address'
+const BUSINESS_PHONE_KEY = 'business_phone'
 
 function countTable(db: Database.Database, table: string): number {
   const row = db.prepare(`SELECT COUNT(*) AS c FROM ${table}`).get() as CountRow
   return row.c
 }
 
-export function getBusinessName(db: Database.Database): string {
-  const row = db.prepare(`SELECT value FROM app_meta WHERE key = ?`).get(BUSINESS_NAME_KEY) as
-    MetaRow | undefined
+function getMeta(db: Database.Database, key: string): string {
+  const row = db.prepare(`SELECT value FROM app_meta WHERE key = ?`).get(key) as MetaRow | undefined
   return row?.value ?? ''
 }
 
-export function setBusinessName(db: Database.Database, input: SetBusinessNameInput): string {
-  const trimmed = input.businessName.trim()
-  if (trimmed.length > BUSINESS_NAME_MAX) {
-    throw new Error(`Business name must be at most ${BUSINESS_NAME_MAX} characters`)
-  }
+function setMeta(db: Database.Database, key: string, value: string): void {
   db.prepare(
     `INSERT INTO app_meta (key, value) VALUES (?, ?)
      ON CONFLICT(key) DO UPDATE SET value = excluded.value`
-  ).run(BUSINESS_NAME_KEY, trimmed)
-  return trimmed
+  ).run(key, value)
+}
+
+export function getBusinessName(db: Database.Database): string {
+  return getMeta(db, BUSINESS_NAME_KEY)
+}
+
+export function getBusinessAddress(db: Database.Database): string {
+  return getMeta(db, BUSINESS_ADDRESS_KEY)
+}
+
+export function getBusinessPhone(db: Database.Database): string {
+  return getMeta(db, BUSINESS_PHONE_KEY)
+}
+
+export function setBusiness(db: Database.Database, input: SetBusinessInput): void {
+  const businessName = input.businessName.trim()
+  const businessAddress = input.businessAddress.trim()
+  const businessPhone = input.businessPhone.trim()
+  const errors = businessFieldErrors({ businessName, businessAddress, businessPhone })
+  const message = errors.businessName ?? errors.businessAddress ?? errors.businessPhone
+  if (message) throw new Error(message)
+  db.transaction(() => {
+    setMeta(db, BUSINESS_NAME_KEY, businessName)
+    setMeta(db, BUSINESS_ADDRESS_KEY, businessAddress)
+    setMeta(db, BUSINESS_PHONE_KEY, businessPhone)
+  })()
 }
 
 function readSchemaVersion(dbPath: string): number {
@@ -109,6 +131,8 @@ export function getSettingsSnapshot(db: Database.Database): SettingsSnapshot {
     configPath: configFile(),
     logsPath: logsDir(),
     businessName: getBusinessName(db),
+    businessAddress: getBusinessAddress(db),
+    businessPhone: getBusinessPhone(db),
     folders: {
       data: {
         path: dataPath,

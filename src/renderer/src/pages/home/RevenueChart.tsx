@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { formatRupees } from '../../../../core/money'
+import { formatRupees, formatRupeesInWords } from '../../../../core/money'
 import type { DashboardMonth } from '../../../../shared/dashboard'
 import styles from './HomePage.module.css'
 
@@ -230,7 +230,7 @@ export function RevenueChart({ months }: RevenueChartProps): React.JSX.Element {
   }
 
   const tip = hover ? months[hover.index] : null
-  const tipLeft = hover ? Math.min(Math.max(hover.x, 78), hover.chartWidth - 78) : 0
+  const tipLeft = hover ? Math.min(Math.max(hover.x, 120), hover.chartWidth - 120) : 0
 
   return (
     <div className={styles.chartInteractive}>
@@ -256,6 +256,7 @@ export function RevenueChart({ months }: RevenueChartProps): React.JSX.Element {
             </span>
             <strong>{formatRupees(tip.invoiced)}</strong>
           </div>
+          <div className={styles.chartTooltipWords}>{formatRupeesInWords(tip.invoiced)}</div>
           <div className={styles.chartTooltipRow}>
             <span className={styles.chartTooltipKey}>
               <i className={`${styles.dot} ${styles.dotCollected}`} />
@@ -263,6 +264,7 @@ export function RevenueChart({ months }: RevenueChartProps): React.JSX.Element {
             </span>
             <strong>{formatRupees(tip.collected)}</strong>
           </div>
+          <div className={styles.chartTooltipWords}>{formatRupeesInWords(tip.collected)}</div>
         </div>
       ) : null}
     </div>

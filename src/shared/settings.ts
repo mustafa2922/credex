@@ -22,6 +22,8 @@ export type SettingsSnapshot = {
   configPath: string
   logsPath: string
   businessName: string
+  businessAddress: string
+  businessPhone: string
   folders: {
     data: FolderInfo
     exports: FolderInfo
@@ -30,8 +32,10 @@ export type SettingsSnapshot = {
   osVersion: string
 }
 
-export type SetBusinessNameInput = {
+export type SetBusinessInput = {
   businessName: string
+  businessAddress: string
+  businessPhone: string
 }
 
 export type StartupState = { ok: true } | { ok: false; path: string; reason: string }

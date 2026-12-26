@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
+import { PHONE_MAX, phoneValidationError } from '../../../../core/phone'
 import type { Client, ClientInvoiceCounts, ClientListStatus } from '../../../../shared/clients'
 import { ipcErrorMessage } from '../../../../shared/ipcError'
 import { Icon } from '@renderer/components/icons/Icon'
@@ -20,8 +21,6 @@ type AlertState = {
   tone: AlertTone
   actions?: AlertAction[]
 }
-
-const phoneChars = /^[\d\s+\-()]*$/
 
 type FormErrors = {
   name?: string
@@ -112,12 +111,8 @@ function validateClientForm(name: string, phone: string): FormErrors {
   } else if (trimmedName.length > 100) {
     errors.name = 'Name must be at most 100 characters'
   }
-  const trimmedPhone = phone.trim()
-  if (trimmedPhone.length > 20) {
-    errors.phone = 'Phone must be at most 20 characters'
-  } else if (trimmedPhone && !phoneChars.test(trimmedPhone)) {
-    errors.phone = 'Phone may only contain digits, spaces, and + - ( )'
-  }
+  const phoneError = phoneValidationError(phone)
+  if (phoneError) errors.phone = phoneError
   return errors
 }
 
@@ -173,6 +168,7 @@ function ClientFormModal({
             onChange={(event) => setPhone(event.target.value)}
             disabled={busy}
             placeholder="Optional"
+            maxLength={PHONE_MAX}
           />
           {errors.phone ? <span className={styles.fieldError}>{errors.phone}</span> : null}
         </label>
@@ -481,10 +477,14 @@ export function ClientsPage(): React.JSX.Element {
                       <td className={styles.num}>
                         <Money paisa={client.total_balance} />
                       </td>
-                      <td className={styles.num}>
+                      <td className={`${styles.num} ${styles.amountPaid}`}>
                         <Money paisa={client.paid} />
                       </td>
-                      <td className={styles.num}>
+                      <td
+                        className={`${styles.num} ${
+                          client.balance > 0 ? styles.amountDue : styles.amountPaid
+                        }`}
+                      >
                         <Money paisa={client.balance} />
                       </td>
                       <td className={styles.num}>

@@ -7,6 +7,7 @@ import {
   invoiceDuePaisa,
   invoicePaidAndDue,
   invoicePreviousBalancePaisa,
+  invoiceStatementTotalPaisa,
   paymentStatusFromAmounts,
   sumActivePaymentsPaisa,
   sumPaisa,
@@ -126,6 +127,20 @@ describe('invoicePreviousBalancePaisa', () => {
   test('is zero when the client has no other open invoices', () => {
     expect(invoicePreviousBalancePaisa([])).toBe(0)
     expect(invoicePreviousBalancePaisa([0, 0])).toBe(0)
+  })
+})
+
+describe('invoiceStatementTotalPaisa', () => {
+  test('adds previous balance and current charges', () => {
+    expect(invoiceStatementTotalPaisa(8_000, 4_000)).toBe(12_000)
+  })
+
+  test('equals current charges when there is no previous balance', () => {
+    expect(invoiceStatementTotalPaisa(0, 4_000)).toBe(4_000)
+  })
+
+  test('equals previous balance when current charges are zero', () => {
+    expect(invoiceStatementTotalPaisa(8_000, 0)).toBe(8_000)
   })
 })
 

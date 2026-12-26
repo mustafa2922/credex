@@ -17,6 +17,7 @@ export type SearchableSelectOption = {
   value: string
   label: string
   description?: string
+  title?: string
   disabled?: boolean
 }
 
@@ -263,6 +264,7 @@ export function SearchableSelect({
           disabled={disabled}
           placeholder={open ? searchPlaceholder : placeholder}
           aria-label={ariaLabel ?? placeholder}
+          title={!open ? selected?.title : undefined}
           aria-expanded={open}
           aria-controls={listboxId}
           aria-autocomplete="list"
@@ -321,6 +323,7 @@ export function SearchableSelect({
                       data-index={index}
                       aria-selected={isSelected}
                       disabled={option.disabled}
+                      title={option.title}
                       className={[
                         styles.option,
                         active ? styles.optionActive : null,

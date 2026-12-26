@@ -61,6 +61,11 @@
   align-items: center;
 }
 
+.amountHover {
+  flex: 1;
+  min-width: 120px;
+}
+
 .amountInput,
 .amountInputInvalid {
   display: flex;

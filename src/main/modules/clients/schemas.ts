@@ -1,6 +1,5 @@
 import { z } from 'zod'
-
-const phoneChars = /^[\d\s+\-()]*$/
+import { phoneInputSchema } from '../../phoneSchema'
 
 export const clientNameSchema = z
   .string()
@@ -8,12 +7,9 @@ export const clientNameSchema = z
   .min(1, 'Name is required')
   .max(100, 'Name must be at most 100 characters')
 
-export const clientPhoneSchema = z
-  .string()
-  .trim()
-  .max(20, 'Phone must be at most 20 characters')
-  .regex(phoneChars, 'Phone may only contain digits, spaces, and + - ( )')
-  .transform((value) => (value === '' ? null : value))
+export const clientPhoneSchema = phoneInputSchema.transform((value) =>
+  value === '' ? null : value
+)
 
 export const listClientsSchema = z.object({
   search: z

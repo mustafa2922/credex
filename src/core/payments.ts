@@ -99,6 +99,14 @@ export function invoicePreviousBalancePaisa(otherIssuedDues: readonly number[]):
   return clientBalancePaisa(otherIssuedDues)
 }
 
+/**
+ * Statement total / due on the invoice create screen and PDF:
+ * previous balance plus this invoice's current charges or remaining due.
+ */
+export function invoiceStatementTotalPaisa(previousBalance: number, currentAmount: number): number {
+  return sumPaisa([previousBalance, currentAmount])
+}
+
 export type ClientOpenInvoiceSlice = {
   total: number
   paid: number

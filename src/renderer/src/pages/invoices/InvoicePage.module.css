@@ -299,6 +299,7 @@
 .moneyFieldStrong {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 6px;
   box-sizing: border-box;
   width: 100%;
@@ -319,7 +320,6 @@
 
 .moneyAmount,
 .moneyAmountEmpty {
-  flex: 1 1 auto;
   min-width: 7ch;
   text-align: right;
 }
@@ -567,9 +567,6 @@
 .badgeDraft,
 .badgeIssued,
 .badgeVoid,
-.badgeUnpaid,
-.badgePartial,
-.badgePaid,
 .badgeActive {
   display: inline-flex;
   align-items: center;
@@ -594,54 +591,135 @@
   background: rgba(180, 100, 100, 0.16);
 }
 
-.badgeUnpaid {
-  color: #e8a0a0;
-  background: rgba(180, 100, 100, 0.16);
-}
-
-.badgePartial {
-  color: #e0c07a;
-  background: rgba(180, 150, 80, 0.16);
-}
-
-.badgePaid {
-  color: #9ed4a8;
-  background: rgba(120, 180, 130, 0.16);
-}
-
 .badgeActive {
   color: #9ed4a8;
   background: rgba(120, 180, 130, 0.16);
 }
 
-.paymentSummaryCard {
+.paymentSummaryGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
   margin-top: 16px;
+}
+
+.paymentSummaryCard {
+  min-width: 0;
   padding: 14px 16px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-background-soft);
+  transition: border-color 160ms ease;
 }
 
-.paymentSummaryGrid {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 16px 24px;
+.paymentSummaryCard:hover {
+  border-color: color-mix(in srgb, var(--color-border) 55%, var(--color-text-muted));
 }
 
-.paymentSummaryField {
+.paymentSummaryTop {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 140px;
-  flex: 1;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
 }
 
-.paymentSummaryBadge {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  flex: 0 0 auto;
+.paymentSummaryLabel {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+
+.paymentSummaryIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  color: var(--color-text-faint);
+  transition:
+    color 160ms ease,
+    transform 180ms ease;
+}
+
+.paymentSummaryCard:hover .paymentSummaryIcon {
+  color: var(--color-text-muted);
+  transform: translateY(-1px) scale(1.08);
+}
+
+.paymentSummaryValue {
+  margin: 10px 0 0;
+  font-size: clamp(16px, 1.6vw, 24px);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text);
+}
+
+.paymentSummaryValuePositive {
+  color: #6fbf88;
+}
+
+.paymentSummaryValueDue {
+  color: #e8a0a0;
+}
+
+.paymentSummaryPaid {
+  border-color: rgba(120, 180, 130, 0.45);
+  background: rgba(120, 180, 130, 0.28);
+}
+
+.paymentSummaryPartial {
+  border-color: rgba(180, 150, 80, 0.5);
+  background: rgba(180, 150, 80, 0.28);
+}
+
+.paymentSummaryUnpaid {
+  border-color: rgba(180, 100, 100, 0.5);
+  background: rgba(180, 100, 100, 0.28);
+}
+
+.paymentSummaryPaid .paymentSummaryLabel,
+.paymentSummaryPartial .paymentSummaryLabel,
+.paymentSummaryUnpaid .paymentSummaryLabel,
+.paymentSummaryPaid .paymentSummaryValue,
+.paymentSummaryPartial .paymentSummaryValue,
+.paymentSummaryUnpaid .paymentSummaryValue,
+.paymentSummaryPaid .paymentSummaryIcon,
+.paymentSummaryPartial .paymentSummaryIcon,
+.paymentSummaryUnpaid .paymentSummaryIcon {
+  color: inherit;
+}
+
+.paymentSummaryPaid:hover {
+  border-color: rgba(120, 180, 130, 0.45);
+}
+
+.paymentSummaryPartial:hover {
+  border-color: rgba(180, 150, 80, 0.5);
+}
+
+.paymentSummaryUnpaid:hover {
+  border-color: rgba(180, 100, 100, 0.5);
+}
+
+.paymentSummaryPaid:hover .paymentSummaryIcon,
+.paymentSummaryPartial:hover .paymentSummaryIcon,
+.paymentSummaryUnpaid:hover .paymentSummaryIcon {
+  color: inherit;
+}
+
+.paymentSummaryPaid {
+  color: #9ed4a8;
+}
+
+.paymentSummaryPartial {
+  color: #e0c07a;
+}
+
+.paymentSummaryUnpaid {
+  color: #e8a0a0;
 }
 
 .stamp {
@@ -861,4 +939,24 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+@media (max-width: 1100px) {
+  .paymentSummaryGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .paymentSummaryGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .paymentSummaryCard {
+    padding: 12px 14px;
+  }
+
+  .paymentSummaryValue {
+    font-size: 20px;
+  }
 }

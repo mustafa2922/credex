@@ -1,6 +1,13 @@
 import { app, BrowserWindow, clipboard, ipcMain } from 'electron'
 import type Database from 'better-sqlite3'
 import { ZodError, z } from 'zod'
+import {
+  BUSINESS_ADDRESS_MAX,
+  BUSINESS_ADDRESS_MAX_MESSAGE,
+  BUSINESS_NAME_MAX,
+  BUSINESS_NAME_MAX_MESSAGE
+} from '../../../core/business'
+import { phoneInputSchema } from '../../phoneSchema'
 import type { SettingsSnapshot } from '../../../shared/settings'
 import {
   adoptDataDirAtStartup,
@@ -14,7 +21,7 @@ import {
   openPath,
   pickDirectory,
   runBackup,
-  setBusinessName,
+  setBusiness,
   showInFolder
 } from './service'
 import { initializePaths, getStartupFailure } from '../../paths'
@@ -39,16 +46,18 @@ const changeFolderSchema = z.object({
   confirmSameDrive: z.boolean().optional()
 })
 
-const setBusinessNameSchema = z.object({
-  businessName: z.string().trim().max(100, 'Business name must be at most 100 characters')
+const setBusinessSchema = z.object({
+  businessName: z.string().trim().max(BUSINESS_NAME_MAX, BUSINESS_NAME_MAX_MESSAGE),
+  businessAddress: z.string().trim().max(BUSINESS_ADDRESS_MAX, BUSINESS_ADDRESS_MAX_MESSAGE),
+  businessPhone: phoneInputSchema
 })
 
 export function registerSettingsIpc(db: Database.Database): void {
   ipcMain.handle('settings:get', (): SettingsSnapshot => getSettingsSnapshot(db))
 
-  ipcMain.handle('settings:setBusinessName', (_event, raw: unknown): SettingsSnapshot => {
+  ipcMain.handle('settings:setBusiness', (_event, raw: unknown): SettingsSnapshot => {
     try {
-      setBusinessName(db, setBusinessNameSchema.parse(raw ?? {}))
+      setBusiness(db, setBusinessSchema.parse(raw ?? {}))
       return getSettingsSnapshot(db)
     } catch (error) {
       if (error instanceof ZodError) throw new Error(formatZodError(error), { cause: error })

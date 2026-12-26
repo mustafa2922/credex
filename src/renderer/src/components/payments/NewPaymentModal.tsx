@@ -11,7 +11,9 @@ import {
   formatAmountInput,
   formatPaisa,
   formatRupees,
-  parseRatePaisa
+  formatRupeesInWords,
+  parseRatePaisa,
+  parseRatePaisaOrNull
 } from '../../../../core/money'
 import type { Client } from '../../../../shared/clients'
 import { invoiceImageUrl, type InvoiceSummary } from '../../../../shared/invoices'
@@ -23,6 +25,7 @@ import {
   type PaymentMethod
 } from '../../../../shared/payments'
 import { Icon } from '@renderer/components/icons/Icon'
+import { AmountHover } from '@renderer/components/ui/AmountHover'
 import { Button } from '@renderer/components/ui/Button'
 import { Modal } from '@renderer/components/ui/Modal'
 import { SearchableSelect } from '@renderer/components/ui/SearchableSelect'
@@ -201,7 +204,8 @@ export function NewPaymentModal({
       description:
         client.status === 'inactive'
           ? `Inactive · balance ${formatRupees(client.balance)}`
-          : `Balance ${formatRupees(client.balance)}`
+          : `Balance ${formatRupees(client.balance)}`,
+      title: formatRupeesInWords(client.balance)
     }))
   }, [clients, clientId])
 
@@ -227,12 +231,16 @@ export function NewPaymentModal({
         label: 'Auto (oldest first)',
         description: clientId
           ? `Receivable ${formatRupees(clientInvoices.reduce((sum, invoice) => sum + invoice.due, 0))}`
+          : undefined,
+        title: clientId
+          ? formatRupeesInWords(clientInvoices.reduce((sum, invoice) => sum + invoice.due, 0))
           : undefined
       },
       ...clientInvoices.map((invoice) => ({
         value: invoice.id,
         label: invoice.number ?? 'Invoice',
-        description: `${formatInvoiceDate(invoice.invoice_date)} · due ${formatRupees(invoice.due)}`
+        description: `${formatInvoiceDate(invoice.invoice_date)} · due ${formatRupees(invoice.due)}`,
+        title: formatRupeesInWords(invoice.due)
       }))
     ]
     if (
@@ -245,7 +253,8 @@ export function NewPaymentModal({
         options.push({
           value: lockedInvoice.id,
           label: lockedInvoice.number ?? 'Invoice',
-          description: `${formatInvoiceDate(lockedInvoice.invoice_date)} · due ${formatRupees(lockedInvoice.due)}`
+          description: `${formatInvoiceDate(lockedInvoice.invoice_date)} · due ${formatRupees(lockedInvoice.due)}`,
+          title: formatRupeesInWords(lockedInvoice.due)
         })
       }
     }
@@ -370,21 +379,23 @@ export function NewPaymentModal({
         <label className={styles.modalField}>
           <span className={styles.modalLabel}>Amount</span>
           <div className={styles.amountRow}>
-            <div className={errors.amount ? styles.amountInputInvalid : styles.amountInput}>
-              <span className={styles.amountPrefix} aria-hidden="true">
-                Rs
-              </span>
-              <input
-                ref={amountInputRef}
-                className={styles.amountField}
-                value={amount}
-                disabled={modalBusy}
-                inputMode="decimal"
-                placeholder="0.00"
-                aria-label="Payment amount"
-                onChange={handleAmountChange}
-              />
-            </div>
+            <AmountHover paisa={parseRatePaisaOrNull(amount)} block className={styles.amountHover}>
+              <div className={errors.amount ? styles.amountInputInvalid : styles.amountInput}>
+                <span className={styles.amountPrefix} aria-hidden="true">
+                  Rs
+                </span>
+                <input
+                  ref={amountInputRef}
+                  className={styles.amountField}
+                  value={amount}
+                  disabled={modalBusy}
+                  inputMode="decimal"
+                  placeholder="0.00"
+                  aria-label="Payment amount"
+                  onChange={handleAmountChange}
+                />
+              </div>
+            </AmountHover>
             <Button
               type="button"
               disabled={modalBusy || !clientId || receivable <= 0}

@@ -141,23 +141,21 @@ export function getPreviousBalanceForClient(
   clientId: string,
   excludeInvoiceId?: string | null
 ): number {
-  const others = (
-    excludeInvoiceId
-      ? (db
-          .prepare(
-            `SELECT id, total
+  const others = excludeInvoiceId
+    ? (db
+        .prepare(
+          `SELECT id, total
              FROM invoices
              WHERE client_id = ? AND status = 'issued' AND id != ?`
-          )
-          .all(clientId, excludeInvoiceId) as Array<{ id: string; total: number }>)
-      : (db
-          .prepare(
-            `SELECT id, total
+        )
+        .all(clientId, excludeInvoiceId) as Array<{ id: string; total: number }>)
+    : (db
+        .prepare(
+          `SELECT id, total
              FROM invoices
              WHERE client_id = ? AND status = 'issued'`
-          )
-          .all(clientId) as Array<{ id: string; total: number }>)
-  )
+        )
+        .all(clientId) as Array<{ id: string; total: number }>)
 
   const dues = others.map((invoice) => {
     const paid = sumActivePaymentsForInvoice(db, invoice.id)

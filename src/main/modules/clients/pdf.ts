@@ -8,14 +8,17 @@ import { storedImageDataUri } from '../../files/images'
 import { assertExportsDirWritable } from '../../paths'
 import {
   escapeHtml,
-  printBrand,
+  LEDGER_PAGE_SIDE,
+  printAmountInWords,
+  printDocHead,
+  printFooterTemplate,
   printImageCell,
-  printMast,
-  printTotals,
-  renderPrintDocument
+  printPartyMeta,
+  renderPrintDocument,
+  type PrintBusiness
 } from '../../printHtml'
 import { saveHtmlPdf } from '../../printPdf'
-import { getBusinessName } from '../settings/service'
+import { getBusinessAddress, getBusinessName, getBusinessPhone } from '../settings/service'
 import {
   getActiveClientBalancesReport,
   getClientLedgerData,
@@ -29,7 +32,7 @@ function paymentDescription(method: PaymentMethod, note: string | null): string 
   return trimmed ? `Received — ${label} — ${trimmed}` : `Received — ${label}`
 }
 
-function renderLedgerHtml(data: ClientLedgerData, businessName: string): string {
+function renderLedgerHtml(data: ClientLedgerData, business: PrintBusiness): string {
   let running = 0
   let totalAmount = 0
   let totalReceived = 0
@@ -57,8 +60,8 @@ function renderLedgerHtml(data: ClientLedgerData, businessName: string): string 
         <td class="num">${escapeHtml(formatRupees(line.rate))}</td>
         <td class="num">${escapeHtml(qty)}</td>
         <td class="num">${escapeHtml(formatRupees(line.total))}</td>
-        <td class="num bal">${escapeHtml(formatRupees(running))}</td>
         <td class="num"></td>
+        <td class="num bal">${escapeHtml(formatRupees(running))}</td>
       </tr>`)
     }
 
@@ -72,32 +75,40 @@ function renderLedgerHtml(data: ClientLedgerData, businessName: string): string 
         <td class="num"></td>
         <td class="num"></td>
         <td class="num"></td>
-        <td class="num bal">${escapeHtml(formatRupees(running))}</td>
         <td class="num">${escapeHtml(formatRupees(payment.amount))}</td>
+        <td class="num bal">${escapeHtml(formatRupees(running))}</td>
       </tr>`)
     }
 
     bodyRows.push(`<tr class="subtotal">
       <td colspan="5">${escapeHtml(`Subtotal ${invoice.number}`)}</td>
       <td class="num">${escapeHtml(formatRupees(invoice.total))}</td>
-      <td class="num">${escapeHtml(formatRupees(running))}</td>
       <td class="num">${escapeHtml(formatRupees(invoice.paid))}</td>
+      <td class="num">${escapeHtml(formatRupees(running))}</td>
     </tr>`)
   }
 
   const totalDue = Math.max(0, totalAmount - totalReceived)
+  const statementDate = formatPrintDate(localIsoDate())
   const tableBody =
     bodyRows.length > 0
       ? bodyRows.join('')
       : '<tr><td colspan="8">No unpaid or partially paid invoices.</td></tr>'
 
-  const body = `${printBrand(businessName)}${printMast({
-    kicker: 'Client',
-    name: data.client.name,
-    phone: data.client.phone,
-    date: formatPrintDate(localIsoDate()),
-    title: 'Ledger'
+  const body = `${printDocHead({
+    business,
+    title: 'LEDGER',
+    subtitle: statementDate
   })}
+    ${printPartyMeta({
+      partyLabel: 'Client:',
+      name: data.client.name,
+      phone: data.client.phone,
+      facts: [
+        { label: 'Statement Date', value: statementDate },
+        { label: 'Balance Due', value: formatRupees(totalDue), due: true }
+      ]
+    })}
     <table>
       <colgroup>
         <col style="width: 24mm" />
@@ -117,21 +128,28 @@ function renderLedgerHtml(data: ClientLedgerData, businessName: string): string 
           <th class="num">Rate</th>
           <th class="num">Qty</th>
           <th class="num">Amount</th>
-          <th class="num">Balance</th>
           <th class="num">Received</th>
+          <th class="num">Balance</th>
         </tr>
       </thead>
       <tbody>${tableBody}</tbody>
     </table>
-    ${printTotals([
-      { label: 'Total balance', amount: formatRupees(totalAmount) },
-      { label: 'Total received', amount: formatRupees(totalReceived) },
-      { label: 'Total due', amount: formatRupees(totalDue), due: true }
-    ])}`
+    <section class="inv-totals">
+      <div class="box">
+        <div class="line"><span class="muted">Total balance</span><span>${escapeHtml(formatRupees(totalAmount))}</span></div>
+        <div class="line"><span class="muted">Total received</span><span>${escapeHtml(formatRupees(totalReceived))}</span></div>
+        <div class="balance-due"><span class="label">Total due</span><span class="value">${escapeHtml(formatRupees(totalDue))}</span></div>
+      </div>
+    </section>
+    ${printAmountInWords(totalDue)}`
 
   return renderPrintDocument({
     title: `${data.client.name} ledger`,
     ledger: true,
+    runningHeader: {
+      name: business.name,
+      detail: `${data.client.name} · LEDGER · ${statementDate}`
+    },
     body
   })
 }
@@ -143,14 +161,19 @@ export async function exportClientLedgerPdf(
   const data = getClientLedgerData(db, clientId)
   const dir = assertExportsDirWritable()
   return saveHtmlPdf(
-    renderLedgerHtml(data, getBusinessName(db)),
+    renderLedgerHtml(data, {
+      name: getBusinessName(db),
+      address: getBusinessAddress(db),
+      phone: getBusinessPhone(db)
+    }),
     dir,
     ledgerPdfBasename(data.client.name),
-    'credex-ledger'
+    'credex-ledger',
+    { footerTemplate: printFooterTemplate(data.client.name, LEDGER_PAGE_SIDE) }
   )
 }
 
-function renderClientBalancesHtml(data: ClientBalancesReport, businessName: string): string {
+function renderClientBalancesHtml(data: ClientBalancesReport, business: PrintBusiness): string {
   const rows =
     data.clients.length > 0
       ? data.clients
@@ -172,12 +195,11 @@ function renderClientBalancesHtml(data: ClientBalancesReport, businessName: stri
       <td class="num">${escapeHtml(formatRupees(data.totals.outstanding))}</td>
     </tr>`
 
-  const body = `${printBrand(businessName)}${printMast({
-    kicker: 'Clients',
-    name: 'Client balances',
-    phone: null,
-    date: formatPrintDate(localIsoDate()),
-    title: 'Balances'
+  const statementDate = formatPrintDate(localIsoDate())
+  const body = `${printDocHead({
+    business,
+    title: 'BALANCES',
+    subtitle: statementDate
   })}
     <table>
       <colgroup>
@@ -196,15 +218,22 @@ function renderClientBalancesHtml(data: ClientBalancesReport, businessName: stri
       </thead>
       <tbody>${rows}${totalsRow}</tbody>
     </table>
-    ${printTotals([
-      { label: 'Total balance', amount: formatRupees(data.totals.total_balance) },
-      { label: 'Paid', amount: formatRupees(data.totals.paid) },
-      { label: 'Outstanding Balance', amount: formatRupees(data.totals.outstanding), due: true }
-    ])}`
+    <section class="inv-totals">
+      <div class="box">
+        <div class="line"><span class="muted">Total balance</span><span>${escapeHtml(formatRupees(data.totals.total_balance))}</span></div>
+        <div class="line"><span class="muted">Received</span><span>${escapeHtml(formatRupees(data.totals.paid))}</span></div>
+        <div class="balance-due"><span class="label">Outstanding</span><span class="value">${escapeHtml(formatRupees(data.totals.outstanding))}</span></div>
+      </div>
+    </section>
+    ${printAmountInWords(data.totals.outstanding)}`
 
   return renderPrintDocument({
     title: 'Client balances',
     ledger: true,
+    runningHeader: {
+      name: business.name,
+      detail: `BALANCES · ${statementDate}`
+    },
     body
   })
 }
@@ -215,9 +244,14 @@ export async function exportClientBalancesPdf(
   const data = getActiveClientBalancesReport(db)
   const dir = assertExportsDirWritable()
   return saveHtmlPdf(
-    renderClientBalancesHtml(data, getBusinessName(db)),
+    renderClientBalancesHtml(data, {
+      name: getBusinessName(db),
+      address: getBusinessAddress(db),
+      phone: getBusinessPhone(db)
+    }),
     dir,
     clientBalancesPdfBasename(),
-    'credex-balances'
+    'credex-balances',
+    { footerTemplate: printFooterTemplate('Client balances', LEDGER_PAGE_SIDE) }
   )
 }
